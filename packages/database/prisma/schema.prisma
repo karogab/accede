@@ -62,6 +62,18 @@ enum AttemptTokenStatus {
   expired
 }
 
+enum JurisdictionStatus {
+  supported
+  blocked
+  under_review
+}
+
+enum LegalDocumentStatus {
+  draft
+  published
+  archived
+}
+
 model User {
   id                String     @id @default(uuid()) @db.Uuid
   email             String     @unique @db.VarChar(320)
@@ -76,6 +88,7 @@ model User {
   attemptTokens AttemptToken[]
   guesses       Guess[]
   idempotencyKeys IdempotencyKey[]
+  legalAcceptances LegalAcceptance[]
 
   @@unique([authProvider, authSubject])
   @@map("users")
@@ -97,6 +110,7 @@ model UserProfile {
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jurisdiction Jurisdiction? @relation(fields: [jurisdictionId], references: [id], onDelete: SetNull)
 
   @@map("user_profiles")
 }
@@ -222,4 +236,85 @@ model IdempotencyKey {
   @@unique([key, userId, scope])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+model Jurisdiction {
+  id                      String             @id @default(uuid()) @db.Uuid
+  code                    String             @unique @db.VarChar(16)
+  countryCode             String             @map("country_code") @db.Char(2)
+  regionCode              String?            @map("region_code") @db.VarChar(32)
+  name                    String             @db.VarChar(255)
+  status                  JurisdictionStatus @default(under_review)
+  participationAllowed    Boolean            @default(false) @map("participation_allowed")
+  sponsorAdAllowed        Boolean            @default(false) @map("sponsor_ad_allowed")
+  minAge                  Int                @default(18) @map("min_age")
+  cashPrizeAllowed        Boolean            @default(false) @map("cash_prize_allowed")
+  chancePromotionAllowed  Boolean            @default(false) @map("chance_promotion_allowed")
+  licenseRequired         Boolean            @default(false) @map("license_required")
+  licenseObtained         Boolean            @default(false) @map("license_obtained")
+  localRepRequired        Boolean            @default(false) @map("local_rep_required")
+  localRepAvailable       Boolean            @default(false) @map("local_rep_available")
+  taxSupported            Boolean            @default(false) @map("tax_supported")
+  payoutSupported         Boolean            @default(false) @map("payout_supported")
+  residentsOnly           Boolean            @default(false) @map("residents_only")
+  requiredLocale          String?            @map("required_locale") @db.VarChar(16)
+  legalDocsRequired       Boolean            @default(true) @map("legal_docs_required")
+  legalDocsAvailable      Boolean            @default(false) @map("legal_docs_available")
+  blockedReasonPublic     String?            @map("blocked_reason_public") @db.Text
+  notes                   String?            @db.Text
+  effectiveFrom           DateTime?          @map("effective_from") @db.Timestamptz(3)
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  profiles       UserProfile[]
+  legalDocuments LegalDocument[]
+
+  @@index([countryCode])
+  @@index([status])
+  @@index([participationAllowed])
+  @@map("jurisdictions")
+}
+
+model LegalDocument {
+  id               String               @id @default(uuid()) @db.Uuid
+  slug             String               @db.VarChar(64)
+  jurisdictionId   String?              @map("jurisdiction_id") @db.Uuid
+  locale           String               @db.VarChar(16)
+  version          String               @db.VarChar(32)
+  title            String               @db.VarChar(255)
+  contentMarkdown  String               @map("content_markdown") @db.Text
+  status           LegalDocumentStatus  @default(draft)
+  publishedAt      DateTime?            @map("published_at") @db.Timestamptz(3)
+  requiresReaccept Boolean              @default(false) @map("requires_reaccept")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  jurisdiction Jurisdiction?     @relation(fields: [jurisdictionId], references: [id], onDelete: SetNull)
+  acceptances  LegalAcceptance[]
+
+  @@unique([slug, jurisdictionId, locale, version])
+  @@index([slug, status])
+  @@index([jurisdictionId, status])
+  @@map("legal_documents")
+}
+
+model LegalAcceptance {
+  id                       String   @id @default(uuid()) @db.Uuid
+  userId                   String   @map("user_id") @db.Uuid
+  legalDocumentId          String   @map("legal_document_id") @db.Uuid
+  acceptedAt               DateTime @map("accepted_at") @db.Timestamptz(3)
+  ipHash                   String?  @map("ip_hash") @db.VarChar(64)
+  userAgentHash            String?  @map("user_agent_hash") @db.VarChar(64)
+  jurisdictionCodeSnapshot String   @map("jurisdiction_code_snapshot") @db.VarChar(16)
+  documentSlugSnapshot     String   @map("document_slug_snapshot") @db.VarChar(64)
+  documentVersionSnapshot  String   @map("document_version_snapshot") @db.VarChar(32)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  legalDocument LegalDocument @relation(fields: [legalDocumentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([legalDocumentId])
+  @@index([userId, legalDocumentId])
+  @@map("legal_acceptances")
 }

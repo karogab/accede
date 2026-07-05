@@ -23,6 +23,7 @@ import {
   guessOutOfRangeError,
   idempotencyConflictError,
 } from "./guesses.errors";
+import { assertCanSubmitGuess } from "../eligibility/eligibility.service";
 import * as guessesRepository from "./guesses.repository";
 import {
   serializeGuessAdminSafe,
@@ -152,6 +153,8 @@ export async function submitGuess(
     }
     throw tokenAlreadyConsumedError();
   }
+
+  await assertCanSubmitGuess(userId, draw.id, now);
 
   let guess;
   try {

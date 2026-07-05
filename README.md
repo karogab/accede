@@ -229,11 +229,53 @@ Optional bot protection env:
 | `TURNSTILE_SECRET_KEY` | empty | Cloudflare Turnstile secret |
 | `TURNSTILE_REQUIRED` | `false` | Require valid Turnstile token on guess submit |
 
+## Phase 6 — Eligibility & Legal (implemented)
+
+After `pnpm db:seed`, development jurisdictions **AM** (supported) and **XX** (under review) are available with placeholder legal documents.
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/v1/eligibility` | User | Current eligibility breakdown |
+| POST | `/api/v1/eligibility/check` | Optional | Preview eligibility by country/DOB |
+| GET | `/api/v1/legal/documents` | User or `?countryCode=` | Published legal docs only |
+| POST | `/api/v1/legal/acceptances` | User | Record legal acceptance |
+| PATCH | `/api/v1/account/profile` | User | Set country, DOB, residency |
+| GET/POST | `/api/v1/admin/jurisdictions` | Admin | Manage jurisdiction rules |
+| PATCH | `/api/v1/admin/jurisdictions/:id` | Admin | Update jurisdiction |
+| GET/POST | `/api/v1/admin/legal-documents` | Admin | Manage legal document versions |
+| PATCH | `/api/v1/admin/legal-documents/:id` | Admin | Publish/update legal docs |
+| GET | `/api/v1/admin/legal-acceptances` | Admin | Read-only acceptance audit |
+
+### Local eligibility flow
+
+```bash
+# 1. Seed jurisdictions + legal docs
+pnpm db:seed
+
+# 2. Enable dev auth (see Phase 3 section)
+
+# 3. Set profile
+curl -s -X PATCH http://localhost:3000/api/v1/account/profile \
+  -H "Content-Type: application/json" \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com" \
+  -d '{"countryCode":"AM","dateOfBirth":"1990-01-01","residencyCountryCode":"AM"}'
+
+# 4. Check eligibility
+curl -s http://localhost:3000/api/v1/eligibility \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com"
+
+# 5. List + accept legal docs, then claim/submit guess (Phase 3 endpoints)
+```
+
+**Play paths enforce eligibility:** free token claim and guess submit call the central eligibility service before minting/consuming tokens.
+
 ## Phase 1 scope
 
-Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3).
+Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3), jurisdiction + legal eligibility (Phase 6 early).
 
-**Not implemented:** sponsor ads, winner selection, payouts, jurisdiction engine, frontend design.
+**Not implemented:** sponsor ads, winner selection, payouts, KYC vendor, frontend design.
 
 ## Security
 

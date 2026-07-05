@@ -11,6 +11,7 @@ import {
 import {
   noActiveDrawError,
 } from "./attempts.errors";
+import { assertCanClaimAttempt } from "../eligibility/eligibility.service";
 import * as attemptsRepository from "./attempts.repository";
 import {
   serializeAttemptTokenAdminSafe,
@@ -65,6 +66,8 @@ export async function claimFreeAttemptToken(
   if (existing) {
     return buildClaimResponse(existing);
   }
+
+  await assertCanClaimAttempt(userId, draw.id, now);
 
   try {
     const token = await attemptsRepository.createFreeToken(

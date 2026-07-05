@@ -6,3 +6,4 @@ export * from "./types";
 export * from "./draws";
 export * from "./attempts";
 export * from "./guesses";
+export * from "./eligibility";

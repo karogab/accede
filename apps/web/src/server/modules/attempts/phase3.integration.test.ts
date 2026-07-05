@@ -8,6 +8,9 @@ import { GET as listMyGuesses } from "../../../../app/api/v1/guesses/me/route";
 import { POST as createDrawRoute } from "../../../../app/api/v1/admin/draws/route";
 import { POST as commitDrawRoute } from "../../../../app/api/v1/admin/draws/[id]/commit/route";
 import { POST as activateDrawRoute } from "../../../../app/api/v1/admin/draws/[id]/activate/route";
+import { PATCH as updateProfileRoute } from "../../../../app/api/v1/account/profile/route";
+import { GET as getLegalDocumentsRoute } from "../../../../app/api/v1/legal/documents/route";
+import { POST as acceptLegalRoute } from "../../../../app/api/v1/legal/acceptances/route";
 import { resetEnvCache } from "../../config/env";
 import { prisma } from "../../db/prisma";
 import { getCurrentUtcDateString } from "../draws/draw-time";
@@ -27,6 +30,48 @@ function adminHeaders(): HeadersInit {
     "x-admin-email": "admin@accede.local",
     "Content-Type": "application/json",
   };
+}
+
+async function setupEligiblePlayer(subject: string, email: string) {
+  await updateProfileRoute(
+    new NextRequest("http://localhost/api/v1/account/profile", {
+      method: "PATCH",
+      headers: {
+        ...devAuthHeaders(subject, email),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        countryCode: "AM",
+        dateOfBirth: "1990-01-01",
+        residencyCountryCode: "AM",
+      }),
+    }),
+  );
+
+  const docsResponse = await getLegalDocumentsRoute(
+    new NextRequest(
+      "http://localhost/api/v1/legal/documents?countryCode=AM&locale=en",
+      { headers: devAuthHeaders(subject, email) },
+    ),
+  );
+  const docsBody = (await docsResponse.json()) as {
+    data: { documents: Array<{ id: string }> };
+  };
+
+  if (docsBody.data.documents.length > 0) {
+    await acceptLegalRoute(
+      new NextRequest("http://localhost/api/v1/legal/acceptances", {
+        method: "POST",
+        headers: {
+          ...devAuthHeaders(subject, email),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          documentIds: docsBody.data.documents.map((doc) => doc.id),
+        }),
+      }),
+    );
+  }
 }
 
 describe.runIf(integrationEnabled)("Phase 3 integration", () => {
@@ -74,6 +119,8 @@ describe.runIf(integrationEnabled)("Phase 3 integration", () => {
       }),
       { params: Promise.resolve({ id: drawId }) },
     );
+
+    await setupEligiblePlayer(testSubject, testEmail);
   });
 
   afterAll(async () => {
@@ -174,6 +221,7 @@ describe.runIf(integrationEnabled)("Phase 3 integration", () => {
   it("concurrent submissions with same token create exactly one guess", async () => {
     const subject = `phase3-concurrency-${Date.now()}`;
     const email = `${subject}@accede.test`;
+    await setupEligiblePlayer(subject, email);
 
     const claimResponse = await claimFreeAttempt(
       new NextRequest("http://localhost/api/v1/attempts/free/claim", {

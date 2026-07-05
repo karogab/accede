@@ -7,6 +7,12 @@ export function hashIpAddress(ip: string, secret: string): string {
     .digest("hex");
 }
 
+export function hashUserAgent(userAgent: string, secret: string): string {
+  return createHash("sha256")
+    .update(`${secret}:ua:${userAgent}`)
+    .digest("hex");
+}
+
 export function extractClientIp(request: NextRequest): string | null {
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {

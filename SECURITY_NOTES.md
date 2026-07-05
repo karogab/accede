@@ -122,4 +122,18 @@ Phase 1 does **not** implement draws. When Phase 2 adds commit-reveal:
 - Dev auth (`x-dev-auth-*`) remains development-only; production denies unauthenticated user routes.
 - Optional Turnstile: set `TURNSTILE_REQUIRED=true` and `TURNSTILE_SECRET_KEY` in production; local/tests default to disabled.
 
+---
+
+## Eligibility & legal (Phase 6)
+
+- Central authority: `apps/web/src/server/modules/eligibility/eligibility.service.ts`.
+- **Every play path** must call eligibility assertions — not only at login.
+- Enforced today on `POST /attempts/free/claim` and `POST /guesses` (before token mint/consume).
+- Server evaluates jurisdiction rules from DB; frontend declarations are inputs only, never truth.
+- Unknown/unsupported jurisdiction → block (`ELIGIBILITY_JURISDICTION_NOT_SUPPORTED` / `PROFILE_INCOMPLETE`).
+- MVP: regions with `sponsor_ad_allowed=false` block **all** prize participation.
+- Legal acceptance stored append-only with document version + jurisdiction snapshots; IP/user-agent hashed.
+- User-facing responses must not include admin `notes`, raw DOB, or draft legal documents.
+- Admin jurisdiction/legal mutations require audit logs (id/version/status snapshots only).
+
 See also: `docs/PRODUCT_SPEC.md`, `docs/BACKEND_ARCHITECTURE_PLAN.md`.

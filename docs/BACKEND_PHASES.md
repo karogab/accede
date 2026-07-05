@@ -244,29 +244,31 @@ Post-reveal ranking, co-winner split, and winner records with notification queue
 
 Region gating, legal document versioning, acceptance tracking, and eligibility API integrated into all play paths.
 
+### Status: **Implemented (early — before Phase 4)**
+
 ### Entry criteria
 
 - Phase 3 complete (eligibility hooks exist).
 
 ### Deliverables
 
-| Item | Details |
-|------|---------|
-| Tables | `jurisdictions`, `legal_documents`, `legal_acceptances` |
-| Admin CRUD | Jurisdictions with full rule flags |
-| Legal docs | Version publish + locale/jurisdiction scoping |
-| Eligibility engine | Central service; block reasons enumerated |
-| User API | `GET /eligibility`, `POST /eligibility/check`, legal acceptances |
-| Integration | Enforce on token claim, ad session start, guess submit |
-| Profile | Country, DOB, residency declaration |
-| GeoIP hint | Optional; never sole authority |
-| Block behavior | Sponsor-blocked region blocks all participation (MVP) |
+| Item | Details | Status |
+|------|---------|--------|
+| Tables | `jurisdictions`, `legal_documents`, `legal_acceptances` | Done |
+| Admin CRUD | Jurisdictions with full rule flags | Done |
+| Legal docs | Version publish + locale/jurisdiction scoping | Done |
+| Eligibility engine | Central service; block reasons enumerated | Done |
+| User API | `GET /eligibility`, `POST /eligibility/check`, legal acceptances | Done |
+| Integration | Enforce on token claim + guess submit | Done |
+| Profile | `PATCH /account/profile` country, DOB, residency | Done |
+| GeoIP hint | Optional; never sole authority | Deferred |
+| Block behavior | Sponsor-blocked region blocks all participation (MVP) | Done |
 
 ### Exit criteria
 
-- Ineligible users cannot claim tokens or submit guesses.
-- Legal acceptance required before first play.
-- Block reasons are stable error codes for frontend.
+- Ineligible users cannot claim tokens or submit guesses. ✅
+- Legal acceptance required before first play. ✅
+- Block reasons are stable error codes for frontend. ✅
 
 ### Out of scope
 

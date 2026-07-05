@@ -1,0 +1,18 @@
+export {
+  eligibilityCheckSchema,
+  updateProfileSchema,
+  legalAcceptanceSchema,
+  legalDocumentsQuerySchema,
+  createJurisdictionSchema,
+  updateJurisdictionSchema,
+  createLegalDocumentSchema,
+  updateLegalDocumentSchema,
+  type EligibilityCheckInput,
+  type UpdateProfileInput,
+  type LegalAcceptanceInput,
+  type LegalDocumentsQuery,
+  type CreateJurisdictionInput,
+  type UpdateJurisdictionInput,
+  type CreateLegalDocumentInput,
+  type UpdateLegalDocumentInput,
+} from "@accede/shared";
