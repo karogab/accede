@@ -42,6 +42,14 @@ enum AuditActorType {
   user
 }
 
+enum DrawStatus {
+  scheduled
+  committed
+  active
+  closed
+  revealed
+}
+
 model User {
   id                String     @id @default(uuid()) @db.Uuid
   email             String     @unique @db.VarChar(320)
@@ -108,4 +116,26 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorId])
   @@map("audit_logs")
+}
+
+model DailyDraw {
+  id                  String     @id @default(uuid()) @db.Uuid
+  dateUtc             DateTime   @unique @map("date_utc") @db.Date
+  minNumber           Int        @map("min_number")
+  maxNumber           Int        @map("max_number")
+  status              DrawStatus @default(scheduled)
+  commitHash          String?    @map("commit_hash") @db.VarChar(64)
+  secretNumber        Int?       @map("secret_number")
+  salt                String?    @db.Text
+  grossPrizeAmount    Decimal?   @map("gross_prize_amount") @db.Decimal(18, 2)
+  grossPrizeCurrency  String?    @map("gross_prize_currency") @db.Char(3)
+  commitPublishedAt   DateTime?  @map("commit_published_at") @db.Timestamptz(3)
+  revealPublishedAt   DateTime?  @map("reveal_published_at") @db.Timestamptz(3)
+  winnerComputedAt    DateTime?  @map("winner_computed_at") @db.Timestamptz(3)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status])
+  @@index([dateUtc, status])
+  @@map("daily_draws")
 }

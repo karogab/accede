@@ -84,21 +84,25 @@ Implement draw lifecycle, secret generation, commit hash publication, and post-r
 
 | Item | Details |
 |------|---------|
-| Tables | `daily_draws` |
+| Table | `daily_draws` |
 | Draw FSM | `scheduled → committed → active → closed → revealed` |
-| Secret generation | CSPRNG secret + salt at draw creation |
-| Commit hash | SHA-256 per spec; unit tests with vectors |
-| Public API | `GET /draws/current`, `GET /draws/:dateUtc`, verify payload post-reveal |
-| Admin API | Create draw, publish commit, manual reveal override |
-| Cron jobs | `activate_draws`, `close_draws`, `reveal_draws` with Redis lock |
-| Tests | Hash reproducibility; state transition guards; no secret leak tests |
+| Secret generation | CSPRNG secret + hex salt at commit |
+| Commit hash | SHA-256 per spec in `@accede/shared` |
+| Public API | `GET /draws/current`, `GET /draws/:dateUtc`, `GET /draws/:dateUtc/verify` |
+| Admin API | Create, commit, activate, close, reveal, list |
+| Cron API | `/internal/cron/activate-draws`, `close-draws`, `reveal-draws` |
+| Tests | Hash reproducibility, state transitions, **no-secret-leak** |
 
 ### Exit criteria
 
-- Admin can schedule tomorrow's draw and publish commit hash.
-- Automated reveal at UTC boundary exposes secret + salt.
-- Public verify endpoint matches independently computed hash.
-- Pre-reveal API responses never include secret/salt.
+- Admin can schedule and commit a draw; public API shows `commitHash` only pre-reveal.
+- Reveal exposes secret + salt only after `closed` and UTC window ended.
+- Verify endpoint returns `DRAW_NOT_REVEALED` before reveal.
+- Automated no-secret-leak tests pass.
+
+### Status
+
+**Implemented** (2026-07-05).
 
 ### Out of scope
 

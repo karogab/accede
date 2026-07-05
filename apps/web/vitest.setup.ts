@@ -18,3 +18,5 @@ process.env.IP_HASH_SECRET ??=
   "test-ip-hash-secret-minimum-32-characters-long";
 process.env.AUTH_PROVIDER ??= "none";
 process.env.DEV_AUTH_ENABLED ??= "false";
+process.env.CRON_SECRET ??=
+  "test-cron-secret-minimum-32-characters-long";

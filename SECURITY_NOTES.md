@@ -25,11 +25,22 @@ The frontend may **request** actions; the backend **decides** outcomes.
 
 ---
 
+## Draw secrets (Phase 2+)
+
+- Secret generation, storage, and commit/reveal logic live in `apps/web/src/server/modules/draws/` only.
+- Route handlers must use explicit serializers — never return raw Prisma `DailyDraw` objects.
+- Pre-reveal public and admin-safe responses must never include `secretNumber` or `salt`.
+- Audit logs for draw actions must use `serializeAuditDrawState()` — no secrets before reveal.
+- Internal cron endpoints require `CRON_SECRET` (min 32 chars) and must not return secrets.
+- Commit hash formula is fixed: `SHA256("v1|draw_id|date_utc|min|max|secret|salt")` with hex salt.
+
+---
+
 ## Secrets & logging
 
 **Never log:**
 
-- Draw secrets (`secret_number`, `salt`) — future phases
+- Draw secrets (`secret_number`, `salt`)
 - Commit payloads before public reveal
 - Attempt tokens, session secrets, API keys
 - Raw IP addresses (hash before storage)

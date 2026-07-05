@@ -115,6 +115,7 @@ RUN_INTEGRATION_TESTS=true pnpm --filter @accede/web test
 | `ADMIN_API_KEY` | Yes (admin API) | Min 32 chars; protects `/api/v1/admin/*` |
 | `AUTH_PROVIDER` | No | `none` (default), `dev`, `clerk`, `auth0`, `better-auth` |
 | `DEV_AUTH_ENABLED` | No | `true` only for local dev auth (never production) |
+| `CRON_SECRET` | Yes (cron) | Min 32 chars; protects `/api/v1/internal/cron/*` |
 
 Prisma migrate/seed/studio load variables from the repo root `.env` via `dotenv-cli`.
 
@@ -164,6 +165,20 @@ packages/shared/    Zod schemas, error codes, API envelopes
 packages/config/    Shared TS/ESLint config
 docs/               Product & architecture documentation
 ```
+
+## Phase 2 — Draw API (implemented)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/draws/current` | Today's draw (no secrets pre-reveal) |
+| GET | `/api/v1/draws/:dateUtc` | Draw by UTC date |
+| GET | `/api/v1/draws/:dateUtc/verify` | Verification data after reveal |
+| POST | `/api/v1/admin/draws` | Create scheduled draw |
+| POST | `/api/v1/admin/draws/:id/commit` | Commit and publish hash |
+| POST | `/api/v1/admin/draws/:id/activate` | Activate draw |
+| POST | `/api/v1/admin/draws/:id/close` | Close draw |
+| POST | `/api/v1/admin/draws/:id/reveal` | Reveal draw |
+| POST | `/api/v1/internal/cron/*` | Cron jobs (requires `CRON_SECRET`) |
 
 ## Phase 1 scope
 
