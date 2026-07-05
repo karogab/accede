@@ -165,12 +165,38 @@ curl -s http://localhost:3000/api/v1/admin/health \
 ## Project structure
 
 ```
-apps/web/           Next.js app (frontend shell + API routes)
+apps/web/           Next.js app (public frontend + API routes)
+apps/web/app/       App Router pages (/, /challenge, /eligibility, …)
+apps/web/src/       Frontend components, API client, server modules
 packages/database/  Prisma schema & client (Neon)
 packages/shared/    Zod schemas, error codes, API envelopes
 packages/config/    Shared TS/ESLint config
 docs/               Product & architecture documentation
 ```
+
+## Public frontend (implemented)
+
+| Route | Purpose |
+|-------|---------|
+| `/` | Landing — hero, trust strip, how it works |
+| `/challenge` | Daily guess submission, attempts, sponsor flow |
+| `/eligibility` | Profile, eligibility, legal acceptance |
+| `/fairness` | Commit-reveal explainer + verification demo |
+| `/rules` | Readable rules summary |
+| `/results/[dateUtc]` | Post-reveal results (no leaderboard) |
+| `/account` | User dashboard summary |
+| `/account/payouts` | Payout workflow status |
+
+**Local demo flow**
+
+1. `pnpm dev` and open [http://localhost:3000](http://localhost:3000)
+2. Set `AUTH_PROVIDER=dev` and `DEV_AUTH_ENABLED=true` in `.env`
+3. Use the **Demo / dev auth** banner to set subject + email
+4. `/eligibility` — set profile (e.g. `AM`, DOB), accept legal docs
+5. `/challenge` — claim free token, submit guess, optional sponsor flow
+6. Admin API — reveal + compute-winners, then open `/results/YYYY-MM-DD`
+
+Production auth (Clerk/Auth0/Better Auth) is **not** integrated — dev auth is local-only and hidden in production builds.
 
 ## Phase 2 — Draw API (implemented)
 
@@ -442,7 +468,9 @@ CSV is aggregate-only with **no PII** (no email/phone/IP/device/user id/KYC/payo
 
 Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3), jurisdiction + legal eligibility (Phase 6 early), sponsor ad sessions (Phase 4), winner selection (Phase 5).
 
-**Not implemented:** automated bank transfers, KYC vendor integration, KYC document storage/upload, frontend design, sponsor self-serve portal, winner notification emails (manual notification state only).
+**Not implemented:** automated bank transfers, KYC vendor integration, KYC document storage/upload, production user auth provider, admin UI, sponsor self-serve portal, winner notification emails (manual notification state only).
+
+**Public frontend:** implemented (see README § Public frontend). Production auth and legal docs remain launch blockers.
 
 ## Security
 

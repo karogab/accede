@@ -68,4 +68,6 @@ Never commit `.env` / `.env.local`.
 
 **Backend MVP may be technically complete, but public real-money launch is NOT approved yet.**
 
+**Frontend:** public pages are implemented (`/`, `/challenge`, `/eligibility`, `/fairness`, `/rules`, `/results/[dateUtc]`, `/account`, `/account/payouts`). Production auth (C1) and legal placeholders (C2–C3) remain blockers despite UI availability.
+
 Do not claim real-money launch readiness while any of C1–C8 remain open, `TURNSTILE_REQUIRED` is off, or A16/A17 remain undone.

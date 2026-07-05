@@ -168,10 +168,12 @@ All templated in `.env.example` (no secrets committed).
 - Production user/admin auth provider integration.
 - Automated bank payments; KYC vendor; KYC document upload/storage.
 - Fraud detection module; ad replay nonce.
-- Public frontend, admin UI, sponsor self-serve portal.
+- Admin UI, sponsor self-serve portal.
 - External analytics (GA4/Cloudflare) pipelines and reconciliation.
 - Analytics rollup table + aggregate-analytics cron (computed on read instead).
 - Load/performance testing; external security review.
+
+**Public frontend:** implemented under `apps/web/app` and `apps/web/src/components`. Production auth and legal placeholders remain launch blockers — see README § Public frontend.
 
 ---
 
@@ -191,7 +193,6 @@ All templated in `.env.example` (no secrets committed).
 ## 13. Recommended next phases
 
 - Production auth integration
-- Public frontend
 - Admin UI
 - KYC provider integration
 - Payment automation

@@ -4,10 +4,80 @@
 
 :root {
   --bg-primary: #05070a;
+  --bg-elevated: #0d1117;
+  --bg-elevated-2: #131822;
+  --border-subtle: #1e2530;
+  --border-strong: #2a3340;
   --text-primary: #f4f6f8;
+  --text-secondary: #9aa4b2;
+  --text-tertiary: #5c6672;
+  --accede: #accede;
+  --accede-dim: #7fa8a6;
+  --accede-glow: rgba(172, 206, 222, 0.18);
+  --motion-premium: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body {
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
+.light {
+  --bg-primary: #fafbfc;
+  --bg-elevated: #ffffff;
+  --bg-elevated-2: #f3f5f7;
+  --border-subtle: #e4e8ed;
+  --border-strong: #cdd4dc;
+  --text-primary: #05070a;
+  --text-secondary: #4a5568;
+  --text-tertiary: #718096;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-surface-primary font-sans text-content-primary antialiased;
+    background-image: radial-gradient(
+      ellipse 80% 50% at 50% -20%,
+      rgba(172, 206, 222, 0.06),
+      transparent
+    );
+  }
+
+  ::selection {
+    background: rgba(172, 206, 222, 0.25);
+    color: var(--text-primary);
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply border border-border-subtle backdrop-blur-md;
+    background-color: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  }
+
+  .card-highlight {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.04) 0%,
+      transparent 1px
+    );
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
