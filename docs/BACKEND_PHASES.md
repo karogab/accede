@@ -443,6 +443,19 @@ Trustworthy sponsor metrics, exports, and hooks for external analytics.
 
 ## Phase 10: Hardening & Security
 
+### Status: **Partially implemented** (2026-07-06) — hardening done; fraud module + load test + external pen test remain
+
+### Phase 10 implementation notes
+
+- **Rate limiting:** central Upstash fixed-window helper (`security/rate-limit.ts`) applied to free claim, guess submit, sponsor session start + complete, legal acceptance, profile update. Identity = user id → hashed IP → anon. Production **fails closed** (`SERVICE_NOT_CONFIGURED`) on backend outage unless `RATE_LIMIT_FAIL_OPEN=true`; skipped under `NODE_ENV=test`.
+- **Turnstile:** enforced on guess submit + sponsor session start; enable in prod via `TURNSTILE_REQUIRED` + `TURNSTILE_SECRET_KEY`. No fake validation in prod.
+- **Cron safety:** all crons require `CRON_SECRET` (deny-by-default all envs), idempotent, Redis-locked (added lock to `expire-ad-sessions`); `GET` alias added for Vercel Cron; schedules in `apps/web/vercel.json`.
+- **Response/security headers:** `no-store`, `nosniff`, frame-deny, referrer policy, requestId; generic error envelope, no stack traces in prod.
+- **Observability:** structured JSON logger (`observability/logger.ts`) with requestId correlation + optional `SENTRY_DSN`; `captureException` wired into `handleRouteError`.
+- **Dev auth in prod:** confirmed impossible (triple gate), covered by tests.
+- **Docs:** `docs/RUNBOOKS.md`, `docs/LAUNCH_CHECKLIST.md`, `docs/SECURITY_REVIEW.md`.
+- **Still open (launch blockers):** fraud/multi-account heuristics, replay nonce, load testing, external penetration test, production auth provider.
+
 ### Goal
 
 Production readiness: fraud detection, load testing, security review, observability.

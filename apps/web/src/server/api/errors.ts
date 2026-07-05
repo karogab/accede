@@ -6,6 +6,8 @@ export {
   internalError,
   isAppError,
   notFoundError,
+  rateLimitedError,
+  serviceNotConfiguredError,
   serviceUnavailableError,
   unauthorizedError,
   validationError,

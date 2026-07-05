@@ -119,6 +119,9 @@ RUN_INTEGRATION_TESTS=true pnpm --filter @accede/web test
 | `TURNSTILE_SECRET_KEY` | No | Cloudflare Turnstile secret (when bot protection enabled) |
 | `TURNSTILE_REQUIRED` | No | `true` to require Turnstile on guess submit (default `false`) |
 | `PAYOUT_MINIMUM_THRESHOLD` | No | Decimal string; min net payout. Below it → `zero_net` (no cascade). Dev placeholder default; unconfigured in production until finance-approved |
+| `RATE_LIMIT_ENABLED` | No | `true` (default) enables rate limiting; skipped under `NODE_ENV=test` |
+| `RATE_LIMIT_FAIL_OPEN` | No | `false` (default). If the limiter backend errors, production fails closed unless this is `true` |
+| `SENTRY_DSN` | No | Optional error-sink DSN placeholder; no vendor SDK required |
 
 Prisma migrate/seed/studio load variables from the repo root `.env` via `dotenv-cli`.
 
@@ -422,6 +425,18 @@ Reports are computed from source-of-truth tables (`ad_view_sessions`, `attempt_t
 **Metric definitions (reconcile with DB):** `sessionStarts` = ad view sessions; `completedValidViews` = completed sessions (excludes invalid/expired); `clicks` = `sponsor.click` events (never mint tokens); `attemptsGenerated` = `sponsor_ad` tokens minted via the session; `uniqueViewers` = distinct users; `skipRate`, `averageWatchSeconds` from completed sessions; `fraudFilteredViews` = **placeholder 0** (fraud module pending). Country/device breakdowns are omitted (only hashes stored).
 
 CSV is aggregate-only with **no PII** (no email/phone/IP/device/user id/KYC/payout) and is formula-injection guarded. Query range via `?from=&to=` (ISO); defaults to the last 30 days. GA4/Cloudflare are supplementary — the internal server-validated view is the billing source unless a contract says otherwise.
+
+## Phase 10 — Production hardening (implemented)
+
+- **Rate limiting** (Upstash fixed-window) on free claim, guess submit, sponsor session start + complete, legal acceptance, profile update. Keyed by user id → hashed IP → anon. **Fails closed in production** on backend outage (`503 SERVICE_NOT_CONFIGURED`) unless `RATE_LIMIT_FAIL_OPEN=true`.
+- **Turnstile** enforced on guess submit and sponsor session start (`x-turnstile-token`); enable via `TURNSTILE_REQUIRED=true` + `TURNSTILE_SECRET_KEY`.
+- **Cron safety:** all internal crons require `CRON_SECRET`, deny-by-default, idempotent, Redis-locked; accept `GET` (Vercel Cron) and `POST` (manual). Schedules in `apps/web/vercel.json`.
+- **Response safety:** `no-store` + `nosniff` + frame-deny + requestId on all responses; generic error envelope with no stack traces in production.
+- **Observability:** structured JSON logger with requestId correlation; optional `SENTRY_DSN`.
+- **Dev auth** cannot activate in production (triple-gated, tested).
+- Runbooks: [`docs/RUNBOOKS.md`](docs/RUNBOOKS.md), [`docs/LAUNCH_CHECKLIST.md`](docs/LAUNCH_CHECKLIST.md), [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md).
+
+> Backend MVP may be technically complete, but public real-money launch is **NOT** approved yet (production auth, legal matrix/docs, KYC/payout approval, and external security review are open blockers).
 
 ## Phase 1 scope
 

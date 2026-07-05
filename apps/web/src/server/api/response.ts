@@ -7,6 +7,7 @@ import {
 } from "@accede/shared";
 import { NextResponse } from "next/server";
 import { withRequestIdHeader, securityHeaders } from "../security/headers";
+import { captureException } from "../observability/logger";
 
 export function jsonSuccess<T>(
   data: T,
@@ -53,7 +54,7 @@ export function handleRouteError(
     return jsonError(error, requestId);
   }
 
-  console.error("[api] unhandled error", { requestId, error });
+  captureException(error, { requestId });
 
   const internal = new AppError(
     ERROR_CODES.INTERNAL_ERROR,

@@ -6,6 +6,10 @@ import { requireAuthenticatedUser } from "@/server/auth/current-user";
 import { updateProfileSchema } from "@/server/modules/eligibility/eligibility.schemas";
 import { updateUserProfile } from "@/server/modules/users/users.service";
 import { ensureUserRecord } from "@/server/modules/users/users.service";
+import {
+  enforceRequestRateLimit,
+  RATE_LIMITS,
+} from "@/server/security/rate-limit";
 
 export async function PATCH(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
@@ -13,6 +17,12 @@ export async function PATCH(request: NextRequest) {
   try {
     const authUser = await requireAuthenticatedUser(request);
     const user = await ensureUserRecord(authUser);
+    await enforceRequestRateLimit(
+      request,
+      "profile-update",
+      RATE_LIMITS.profileUpdate,
+      user.id,
+    );
 
     const body: unknown = await request.json();
     const parsed = updateProfileSchema.safeParse(body);

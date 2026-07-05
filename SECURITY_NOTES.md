@@ -199,4 +199,17 @@ Phase 1 does **not** implement draws. When Phase 2 adds commit-reveal:
 - **`fraudFilteredViews` is a labeled placeholder (0)** until the fraud module exists; it must not be presented to sponsors as a validated figure.
 - All analytics endpoints require the `analytics.read` admin permission; there is no public/user analytics surface.
 
+---
+
+## Production hardening (Phase 10)
+
+- **Rate limiting** (`security/rate-limit.ts`) is Upstash-backed, fixed-window, applied to high-abuse endpoints: free claim, guess submit, sponsor session start + complete, legal acceptance, profile update. Identity is the authenticated user id, else a **hashed** IP, else a shared anon bucket. Skipped under `NODE_ENV=test`.
+- **Fail-closed in production:** if the limiter backend errors, production returns `503 SERVICE_NOT_CONFIGURED` unless `RATE_LIMIT_FAIL_OPEN=true`. Non-production fails open with a warning. Redis is never silently optional for hardening.
+- **Turnstile:** enforced on guess submit and sponsor session start (via `x-turnstile-token`). Enable in production with `TURNSTILE_REQUIRED=true` + `TURNSTILE_SECRET_KEY`. No fake validation path in production; dev bypass only when not required.
+- **Cron safety:** every internal cron requires `CRON_SECRET` (≥32) via Bearer/header and **denies by default** in all environments if missing/short. All cron jobs are idempotent and Redis-locked. Routes accept `GET` (Vercel Cron auto-Bearer) and `POST` (manual). Schedules in `apps/web/vercel.json`.
+- **Response safety:** all API responses carry `no-store`, `nosniff`, `X-Frame-Options: DENY`, referrer policy, and a `requestId`. Unhandled errors return a generic `INTERNAL_ERROR` envelope — no stack traces or internal detail in production JSON.
+- **Observability:** structured JSON logger with requestId correlation (`observability/logger.ts`); optional `SENTRY_DSN` placeholder, no vendor SDK required. Never log secrets/PII.
+- **Dev auth cannot run in production** — triple-gated (`NODE_ENV=development` + `DEV_AUTH_ENABLED=true` + `AUTH_PROVIDER=dev`); verified by test.
+- **Runbooks & checklists:** `docs/RUNBOOKS.md`, `docs/LAUNCH_CHECKLIST.md`, `docs/SECURITY_REVIEW.md`.
+
 See also: `docs/PRODUCT_SPEC.md`, `docs/BACKEND_ARCHITECTURE_PLAN.md`.

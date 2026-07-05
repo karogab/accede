@@ -34,3 +34,7 @@ export async function POST(request: NextRequest) {
     return handleRouteError(error, requestId);
   }
 }
+
+// Vercel Cron triggers via GET (with auto Authorization: Bearer CRON_SECRET);
+// POST remains for manual/external schedulers.
+export const GET = POST;

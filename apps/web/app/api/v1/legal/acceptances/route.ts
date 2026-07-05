@@ -6,6 +6,10 @@ import { requireAuthenticatedUser } from "@/server/auth/current-user";
 import { recordLegalAcceptances } from "@/server/modules/eligibility/legal.service";
 import { legalAcceptanceSchema } from "@/server/modules/eligibility/eligibility.schemas";
 import { ensureUserRecord } from "@/server/modules/users/users.service";
+import {
+  enforceRequestRateLimit,
+  RATE_LIMITS,
+} from "@/server/security/rate-limit";
 
 export async function POST(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
@@ -13,6 +17,12 @@ export async function POST(request: NextRequest) {
   try {
     const authUser = await requireAuthenticatedUser(request);
     const user = await ensureUserRecord(authUser);
+    await enforceRequestRateLimit(
+      request,
+      "legal-acceptance",
+      RATE_LIMITS.legalAcceptance,
+      user.id,
+    );
 
     const body: unknown = await request.json();
     const parsed = legalAcceptanceSchema.safeParse(body);

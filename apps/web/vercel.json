@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/v1/internal/cron/activate-draws", "schedule": "*/10 * * * *" },
+    { "path": "/api/v1/internal/cron/close-draws", "schedule": "*/10 * * * *" },
+    { "path": "/api/v1/internal/cron/reveal-draws", "schedule": "*/10 * * * *" },
+    { "path": "/api/v1/internal/cron/compute-winners", "schedule": "*/15 * * * *" },
+    { "path": "/api/v1/internal/cron/expire-ad-sessions", "schedule": "*/15 * * * *" },
+    { "path": "/api/v1/internal/cron/expire-winner-responses", "schedule": "0 * * * *" },
+    { "path": "/api/v1/internal/cron/expire-kyc-deadlines", "schedule": "0 * * * *" }
+  ]
+}

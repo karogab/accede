@@ -7,6 +7,10 @@ import { submitGuess } from "@/server/modules/guesses/guesses.service";
 import { submitGuessSchema } from "@/server/modules/guesses/guesses.schemas";
 import { ensureUserRecord } from "@/server/modules/users/users.service";
 import { verifyTurnstileIfRequired } from "@/server/security/turnstile";
+import {
+  enforceRequestRateLimit,
+  RATE_LIMITS,
+} from "@/server/security/rate-limit";
 
 const IDEMPOTENCY_HEADER = "idempotency-key";
 
@@ -16,6 +20,12 @@ export async function POST(request: NextRequest) {
   try {
     const authUser = await requireAuthenticatedUser(request);
     const user = await ensureUserRecord(authUser);
+    await enforceRequestRateLimit(
+      request,
+      "guess-submit",
+      RATE_LIMITS.guessSubmit,
+      user.id,
+    );
 
     const body: unknown = await request.json();
     const parsed = submitGuessSchema.safeParse(body);

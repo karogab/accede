@@ -54,6 +54,17 @@ export function serviceUnavailableError(message: string): AppError {
   return new AppError(ERROR_CODES.SERVICE_UNAVAILABLE, message, 503);
 }
 
+export function serviceNotConfiguredError(message: string): AppError {
+  return new AppError(ERROR_CODES.SERVICE_NOT_CONFIGURED, message, 503);
+}
+
+export function rateLimitedError(
+  message = "Too many requests",
+  details?: Record<string, unknown>,
+): AppError {
+  return new AppError(ERROR_CODES.RATE_LIMITED, message, 429, details);
+}
+
 export function internalError(message = "Internal server error"): AppError {
   return new AppError(ERROR_CODES.INTERNAL_ERROR, message, 500);
 }

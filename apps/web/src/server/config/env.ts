@@ -27,6 +27,15 @@ const envSchema = z.object({
     .string()
     .regex(/^\d+(\.\d{1,2})?$/)
     .optional(),
+  RATE_LIMIT_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  RATE_LIMIT_FAIL_OPEN: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  SENTRY_DSN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -78,6 +87,27 @@ export function isDevAuthAllowed(): boolean {
 
 export function isTurnstileRequired(): boolean {
   return getEnv().TURNSTILE_REQUIRED;
+}
+
+/**
+ * Rate limiting is on by default and skipped under NODE_ENV=test so route unit
+ * tests never hit a real Redis limiter. Can be disabled via env for local dev.
+ */
+export function isRateLimitEnabled(): boolean {
+  const env = getEnv();
+  return env.NODE_ENV !== "test" && env.RATE_LIMIT_ENABLED;
+}
+
+/**
+ * When the limiter backend (Redis) errors: production fails CLOSED (deny) unless
+ * this override is set; non-production fails open with a loud warning.
+ */
+export function isRateLimitFailOpen(): boolean {
+  return getEnv().RATE_LIMIT_FAIL_OPEN;
+}
+
+export function getSentryDsn(): string | undefined {
+  return getEnv().SENTRY_DSN;
 }
 
 export function getTurnstileSecretKey(): string | undefined {

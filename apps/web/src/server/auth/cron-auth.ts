@@ -1,15 +1,14 @@
 import type { NextRequest } from "next/server";
-import { getEnv, isProduction } from "../config/env";
+import { getEnv } from "../config/env";
 import { cronUnauthorizedError } from "../modules/draws/draw.errors";
 
 const CRON_SECRET_HEADER = "authorization";
 
 export function authenticateCron(request: NextRequest): void {
   const secret = process.env.CRON_SECRET;
+  // Deny by default: a missing or too-short secret rejects in ALL environments,
+  // so a misconfigured production deploy can never expose cron endpoints.
   if (!secret || secret.length < 32) {
-    if (isProduction()) {
-      throw cronUnauthorizedError();
-    }
     throw cronUnauthorizedError();
   }
 
