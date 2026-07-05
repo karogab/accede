@@ -1,0 +1,178 @@
+# Accede
+
+Daily prize challenge platform — Phase 1 backend foundation.
+
+## Stack
+
+- **Next.js** (App Router) full-stack on **Vercel**
+- **Prisma** + **Neon PostgreSQL**
+- **Upstash Redis** (HTTP REST, serverless-safe)
+- **TypeScript**, **Tailwind**
+- API Route Handlers: `apps/web/app/api/v1`
+- Backend modules: `apps/web/src/server`
+
+See `docs/ARCHITECTURE_DECISION.md` and `SECURITY_NOTES.md`.
+
+## Prerequisites
+
+- Node.js 20+
+- [pnpm](https://pnpm.io/) 9+
+- [Neon](https://neon.tech/) account (PostgreSQL)
+- [Upstash](https://upstash.com/) account (Redis)
+
+**Docker is not required.**
+
+## Local setup (without Docker)
+
+### 1. Create cloud services
+
+**Neon PostgreSQL**
+
+1. Create a project at [console.neon.tech](https://console.neon.tech/)
+2. Copy **Pooled connection** → `DATABASE_URL`
+3. Copy **Direct connection** → `DIRECT_URL`
+4. Ensure `?sslmode=require` is present in both URLs
+
+**Upstash Redis**
+
+1. Create a Redis database at [console.upstash.com](https://console.upstash.com/)
+2. Copy **UPSTASH_REDIS_REST_URL**
+3. Copy **UPSTASH_REDIS_REST_TOKEN**
+
+### 2. Configure environment
+
+```bash
+pnpm install
+
+cp .env.example .env
+cp apps/web/.env.example apps/web/.env.local
+```
+
+Edit `.env` and `apps/web/.env.local` with your Neon and Upstash credentials, plus:
+
+- `IP_HASH_SECRET` — min 32 random characters
+- `ADMIN_API_KEY` — min 32 random characters
+
+> **Security:** Never commit `.env`, `apps/web/.env.local`, or real connection strings.
+
+### 3. Migrate, seed, and run
+
+```bash
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+Health check: [http://localhost:3000/api/v1/health](http://localhost:3000/api/v1/health)
+
+Expected when connected:
+
+```json
+{
+  "data": {
+    "status": "ok",
+    "api": "ok",
+    "database": "ok",
+    "redis": "ok",
+    "timestamp": "..."
+  },
+  "meta": { "requestId": "..." }
+}
+```
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `pnpm dev` | Start Next.js dev server |
+| `pnpm build` | Production build |
+| `pnpm lint` | ESLint all packages |
+| `pnpm typecheck` | TypeScript check all packages |
+| `pnpm test` | Unit tests (all packages) |
+| `pnpm db:migrate` | Run Prisma migrations (uses root `.env`) |
+| `pnpm db:migrate:deploy` | Deploy migrations (CI/production) |
+| `pnpm db:seed` | Seed admin user |
+| `pnpm db:studio` | Prisma Studio |
+| `pnpm db:generate` | Regenerate Prisma client |
+
+### Integration tests
+
+Unit tests run by default. Full integration tests require real Neon + Upstash credentials:
+
+```bash
+RUN_INTEGRATION_TESTS=true pnpm --filter @accede/web test
+```
+
+## Environment variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | Yes | Neon **pooled** connection (runtime) |
+| `DIRECT_URL` | Yes | Neon **direct** connection (migrations) |
+| `UPSTASH_REDIS_REST_URL` | Yes | Upstash Redis REST URL |
+| `UPSTASH_REDIS_REST_TOKEN` | Yes | Upstash Redis REST token |
+| `IP_HASH_SECRET` | Yes | Min 32 chars; hashes IPs for audit logs |
+| `ADMIN_API_KEY` | Yes (admin API) | Min 32 chars; protects `/api/v1/admin/*` |
+| `AUTH_PROVIDER` | No | `none` (default), `dev`, `clerk`, `auth0`, `better-auth` |
+| `DEV_AUTH_ENABLED` | No | `true` only for local dev auth (never production) |
+
+Prisma migrate/seed/studio load variables from the repo root `.env` via `dotenv-cli`.
+
+## Admin API (local)
+
+1. Run `pnpm db:seed` (creates `admin@accede.local`)
+2. Set `ADMIN_API_KEY` in `.env.local` (min 32 chars)
+3. Request:
+
+```bash
+curl -s http://localhost:3000/api/v1/admin/health \
+  -H "x-admin-api-key: YOUR_ADMIN_API_KEY" \
+  -H "x-admin-email: admin@accede.local"
+```
+
+## Vercel deployment
+
+1. Connect repo to Vercel; set **Root Directory** to `apps/web`.
+2. Add environment variables in Vercel project settings:
+
+   | Variable | Value |
+   |----------|-------|
+   | `DATABASE_URL` | Neon pooled connection |
+   | `DIRECT_URL` | Neon direct connection |
+   | `UPSTASH_REDIS_REST_URL` | Upstash REST URL |
+   | `UPSTASH_REDIS_REST_TOKEN` | Upstash REST token |
+   | `IP_HASH_SECRET` | Strong random secret |
+   | `ADMIN_API_KEY` | Strong random secret |
+
+3. Run migrations before or during deploy:
+
+   ```bash
+   pnpm db:migrate:deploy
+   ```
+
+   Use a CI step, deploy hook, or manual run with production `.env`.
+
+4. Never commit `.env` or `.env.local` to git.
+5. Future scheduled jobs will use **Vercel Cron** (Phase 2+).
+
+## Project structure
+
+```
+apps/web/           Next.js app (frontend shell + API routes)
+packages/database/  Prisma schema & client (Neon)
+packages/shared/    Zod schemas, error codes, API envelopes
+packages/config/    Shared TS/ESLint config
+docs/               Product & architecture documentation
+```
+
+## Phase 1 scope
+
+Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard.
+
+**Not implemented:** draws, guesses, sponsor ads, payouts, jurisdiction engine, frontend design.
+
+## Security
+
+Read `SECURITY_NOTES.md` before implementing Phase 2+.
+
+**Never commit:** `.env`, `apps/web/.env.local`, Neon URLs, Upstash tokens, `ADMIN_API_KEY`, `IP_HASH_SECRET`.

@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// prisma/seed.ts — run via pnpm --filter @accede/database seed
+
+enum UserStatus {
+  active
+  suspended
+  closed
+}
+
+enum KycStatus {
+  none
+  pending
+  approved
+  rejected
+}
+
+enum AdminRole {
+  superadmin
+  ops
+  finance
+  support
+  readonly
+}
+
+enum AdminStatus {
+  active
+  suspended
+}
+
+enum AuditActorType {
+  admin
+  system
+  user
+}
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  email             String     @unique @db.VarChar(320)
+  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  authProvider      String     @map("auth_provider") @db.VarChar(64)
+  authSubject       String     @map("auth_subject") @db.VarChar(255)
+  status            UserStatus @default(active)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  profile UserProfile?
+
+  @@unique([authProvider, authSubject])
+  @@map("users")
+}
+
+model UserProfile {
+  userId               String    @id @map("user_id") @db.Uuid
+  displayName          String?   @map("display_name") @db.VarChar(255)
+  countryCode          String?   @map("country_code") @db.Char(2)
+  regionCode           String?   @map("region_code") @db.VarChar(32)
+  dateOfBirth          DateTime? @map("date_of_birth") @db.Date
+  residencyCountryCode String?   @map("residency_country_code") @db.Char(2)
+  residencyDeclaredAt  DateTime? @map("residency_declared_at") @db.Timestamptz(3)
+  jurisdictionId       String?   @map("jurisdiction_id") @db.Uuid
+  kycStatus            KycStatus @default(none) @map("kyc_status")
+  kycReviewedAt        DateTime? @map("kyc_reviewed_at") @db.Timestamptz(3)
+  payoutBlockedReason  String?   @map("payout_blocked_reason") @db.Text
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model AdminUser {
+  id          String      @id @default(uuid()) @db.Uuid
+  email       String      @unique @db.VarChar(320)
+  role        AdminRole   @default(readonly)
+  mfaEnabled  Boolean     @default(false) @map("mfa_enabled")
+  status      AdminStatus @default(active)
+  lastLoginAt DateTime?   @map("last_login_at") @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("admin_users")
+}
+
+model AuditLog {
+  id          String         @id @default(uuid()) @db.Uuid
+  actorType   AuditActorType @map("actor_type")
+  actorId     String?        @map("actor_id") @db.Uuid
+  action      String         @db.VarChar(128)
+  entityType  String         @map("entity_type") @db.VarChar(64)
+  entityId    String?        @map("entity_id") @db.Uuid
+  beforeState Json?          @map("before_state")
+  afterState  Json?          @map("after_state")
+  ipHash      String?        @map("ip_hash") @db.VarChar(64)
+  requestId   String         @map("request_id") @db.VarChar(64)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@map("audit_logs")
+}

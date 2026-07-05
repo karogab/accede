@@ -1,0 +1,13 @@
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+:root {
+  --bg-primary: #05070a;
+  --text-primary: #f4f6f8;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}

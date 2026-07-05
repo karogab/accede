@@ -1,0 +1,67 @@
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  DATABASE_URL: z.string().min(1),
+  DIRECT_URL: z.string().min(1).optional(),
+  UPSTASH_REDIS_REST_URL: z.string().url(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
+  IP_HASH_SECRET: z.string().min(32),
+  ADMIN_API_KEY: z.string().optional(),
+  AUTH_PROVIDER: z
+    .enum(["none", "dev", "clerk", "auth0", "better-auth"])
+    .default("none"),
+  DEV_AUTH_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let cachedEnv: Env | undefined;
+
+export function resetEnvCache(): void {
+  cachedEnv = undefined;
+}
+
+export function getEnv(): Env {
+  if (cachedEnv) {
+    return cachedEnv;
+  }
+
+  const parsed = envSchema.safeParse(process.env);
+
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid environment configuration: ${parsed.error.message}`,
+    );
+  }
+
+  cachedEnv = parsed.data;
+  return cachedEnv;
+}
+
+export function isDevelopment(): boolean {
+  return getEnv().NODE_ENV === "development";
+}
+
+export function isProduction(): boolean {
+  return getEnv().NODE_ENV === "production";
+}
+
+export function isAdminAuthConfigured(): boolean {
+  const env = getEnv();
+  return Boolean(env.ADMIN_API_KEY && env.ADMIN_API_KEY.length >= 32);
+}
+
+export function isDevAuthAllowed(): boolean {
+  const env = getEnv();
+  return (
+    env.NODE_ENV === "development" &&
+    env.DEV_AUTH_ENABLED &&
+    env.AUTH_PROVIDER === "dev"
+  );
+}
