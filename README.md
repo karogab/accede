@@ -118,6 +118,7 @@ RUN_INTEGRATION_TESTS=true pnpm --filter @accede/web test
 | `CRON_SECRET` | Yes (cron) | Min 32 chars; protects `/api/v1/internal/cron/*` |
 | `TURNSTILE_SECRET_KEY` | No | Cloudflare Turnstile secret (when bot protection enabled) |
 | `TURNSTILE_REQUIRED` | No | `true` to require Turnstile on guess submit (default `false`) |
+| `PAYOUT_MINIMUM_THRESHOLD` | No | Decimal string; min net payout. Below it → `zero_net` (no cascade). Dev placeholder default; unconfigured in production until finance-approved |
 
 Prisma migrate/seed/studio load variables from the repo root `.env` via `dotenv-cli`.
 
@@ -360,11 +361,59 @@ curl -s http://localhost:3000/api/v1/results/2026-07-05/me \
 
 **Rules:** no public leaderboard; delta/rank only after compute; winners are `pending_review` (not paid); commit hash verified before compute.
 
+## Phase 7A — Admin RBAC & audit logs (implemented)
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/api/v1/admin/audit-logs` | `audit_logs.read` | Paginated/filterable audit log list (payloads/IP redacted) |
+| GET | `/api/v1/admin/audit-logs/:id` | `audit_logs.read` | Single audit log detail |
+| GET | `/api/v1/admin/health` | `admin.read` | API/DB/Redis/UTC + safe admin identity summary |
+
+Roles: `superadmin`, `ops`, `finance`, `support`, `readonly`. Every admin route enforces an explicit permission (deny-by-default). Sponsor billing/prepayment fields are visible only to finance/superadmin. Admin list endpoints are paginated (default 25, max 100).
+
+## Phase 8 — Payout review workflow (implemented, manual)
+
+Winner selection is **not** payment. Payout is a separate manual workflow (`payout_requests`). No automated bank transfer, no KYC vendor, no raw KYC documents stored.
+
+**Workflow:** `pending_winner_response → winner_responded → pending_kyc → kyc_submitted → under_review → approved → paid`, plus terminal `rejected` / `expired` / `forfeited` / `zero_net`.
+
+| Method | Path | Access | Purpose |
+|--------|------|--------|---------|
+| POST | `/api/v1/admin/winners/:id/notify` | ops/finance/superadmin | Create payout request, set 7-day response deadline |
+| POST | `/api/v1/admin/winners/:id/mark-responded` | ops/finance/superadmin | Mark responded, start 7-day KYC deadline |
+| POST | `/api/v1/admin/winners/:id/forfeit` | ops/finance/superadmin | Forfeit + promote next valid ranked participant |
+| GET | `/api/v1/admin/payouts` | payouts.read | Paginated/filterable payout list |
+| GET | `/api/v1/admin/payouts/:id` | payouts.read | Payout detail |
+| POST | `/api/v1/admin/payouts/:id/mark-kyc-submitted` | ops/finance/superadmin | Mark KYC submitted → under_review |
+| PATCH | `/api/v1/admin/payouts/:id/deductions` | finance/superadmin | Set tax/fees/conversion/other, compute net |
+| POST | `/api/v1/admin/payouts/:id/approve` | finance/superadmin | Approve (net ≥ threshold) |
+| POST | `/api/v1/admin/payouts/:id/mark-paid` | finance/superadmin | Record `paid_reference`, mark paid |
+| POST | `/api/v1/admin/payouts/:id/reject` | finance/superadmin | Reject + forfeit/cascade |
+| GET | `/api/v1/account/payouts` | User | Own payout statuses (no internal notes) |
+| POST | `/api/v1/account/payouts/:id/respond` | User | Winner responds, starts KYC deadline |
+| POST | `/api/v1/account/payouts/:id/kyc-submitted` | User | Mark manual KYC submitted |
+| POST | `/api/v1/internal/cron/expire-winner-responses` | Cron | Forfeit + promote on expired response |
+| POST | `/api/v1/internal/cron/expire-kyc-deadlines` | Cron | Forfeit + promote on expired KYC |
+
+**Net:** `net = gross − tax − fees − conversion − other`. If `net <= 0` or `net < PAYOUT_MINIMUM_THRESHOLD` → status `zero_net`, winner gets nothing, and prize does **not** cascade to next place.
+
+```bash
+# Notify winner (creates payout request + 7-day deadline):
+curl -s -X POST http://localhost:3000/api/v1/admin/winners/{winnerId}/notify \
+  -H "x-admin-api-key: $ADMIN_API_KEY" -H "x-admin-email: admin@accede.local"
+
+# Finance sets deductions (computes net, may become zero_net):
+curl -s -X PATCH http://localhost:3000/api/v1/admin/payouts/{payoutId}/deductions \
+  -H "x-admin-api-key: $ADMIN_API_KEY" -H "x-admin-email: finance@accede.local" \
+  -H "content-type: application/json" \
+  -d '{"taxWithholding":"10.00","fees":"5.00"}'
+```
+
 ## Phase 1 scope
 
 Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3), jurisdiction + legal eligibility (Phase 6 early), sponsor ad sessions (Phase 4), winner selection (Phase 5).
 
-**Not implemented:** payouts, KYC vendor, frontend design, sponsor self-serve portal, winner notification emails.
+**Not implemented:** automated bank transfers, KYC vendor integration, KYC document storage/upload, frontend design, sponsor self-serve portal, winner notification emails (manual notification state only).
 
 ## Security
 

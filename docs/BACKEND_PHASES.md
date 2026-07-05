@@ -285,6 +285,18 @@ Region gating, legal document versioning, acceptance tracking, and eligibility A
 
 ## Phase 7: Admin Platform
 
+### Status: **Phase 7A Implemented** (backend consolidation, RBAC, audit hardening — no admin UI)
+
+### Phase 7A implementation notes (2026-07-06)
+
+- **RBAC layer:** `auth/admin-permissions.ts` (permission constants + role→permission map, deny-by-default), `auth/admin-rbac.ts` (`assertAdminPermission`, `assertAdminRole`, `adminHasPermission`), integrated into `auth/admin-auth.ts` via `requireAdmin` / `requireAdminPermission` / `requireAdminRole`.
+- **Roles:** superadmin (all), ops (draws/campaigns/sessions/guesses/winners review), finance (prepayment/winners/payouts read+write), support (read-only operational + payouts read), readonly (read-only).
+- **Route protection:** every `apps/web/app/api/v1/admin/**` route guarded by an explicit permission; suspended/missing admins denied.
+- **Audit log read API:** `GET /admin/audit-logs` (+ `/:id`), permission `audit_logs.read`, paginated + filterable (actorType, actorId, action, entityType, entityId, date range). List view redacts payloads/IP hashes.
+- **Serializers:** admin serializers return summaries on list endpoints; sponsor billing/prepayment fields only serialized for finance/superadmin (`includeBilling` flag).
+- **Health:** `GET /admin/health` reports API/DB/Redis/UTC + safe admin identity summary (id, role, permission count), no secrets.
+- **Migration:** none for 7A.
+
 ### Goal
 
 Operational admin APIs (and minimal admin UI if desired) for day-to-day management.
@@ -321,6 +333,18 @@ Operational admin APIs (and minimal admin UI if desired) for day-to-day manageme
 ---
 
 ## Phase 8: Payout Review
+
+### Status: **Implemented** (2026-07-06) — manual workflow only, no bank/KYC vendor integration
+
+### Phase 8 implementation notes
+
+- **Model/migration:** `payout_requests` table + `PayoutStatus` enum (migration `20250706130000_add_payout_requests`). One request per winner (`winner_id` unique). No raw KYC documents stored — manual/off-platform handling documented.
+- **Workflow states:** `pending_winner_response → winner_responded → pending_kyc → kyc_submitted → under_review → approved → paid`, plus terminal `rejected`, `expired`, `forfeited`, `zero_net`.
+- **Net calculation:** pure `computeNetPayout` — `net = gross − tax − fees − conversion − other`. If `net <= 0` or `net < minimum_threshold` → status `zero_net` (no cascade). Threshold via `PAYOUT_MINIMUM_THRESHOLD` (dev placeholder default; unconfigured in production until finance-approved).
+- **Forfeit/cascade:** `forfeitWinnerAndPromote` is a single atomic transaction that marks the current winner forfeited and deterministically promotes the next valid ranked participant. `zero_net` and `expired`-below-threshold do **not** cascade.
+- **Deadlines:** 7-day winner response window, 7-day KYC window after response. Enforced by crons `expire-winner-responses` and `expire-kyc-deadlines` (CRON_SECRET + Redis lock, idempotent).
+- **Admin endpoints:** `winners/:id/notify|mark-responded|forfeit`, `payouts` list/detail, `payouts/:id/mark-kyc-submitted|deductions|approve|mark-paid|reject`. Deductions/approve/mark-paid restricted to finance/superadmin; all mutations audited.
+- **User endpoints:** `GET /account/payouts` (own only, no internal notes), `POST /account/payouts/:id/respond`, `POST /account/payouts/:id/kyc-submitted`.
 
 ### Goal
 

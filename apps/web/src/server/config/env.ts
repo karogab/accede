@@ -23,6 +23,10 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  PAYOUT_MINIMUM_THRESHOLD: z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/)
+    .optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -78,4 +82,17 @@ export function isTurnstileRequired(): boolean {
 
 export function getTurnstileSecretKey(): string | undefined {
   return getEnv().TURNSTILE_SECRET_KEY;
+}
+
+/**
+ * Resolve the configured minimum payout threshold. Returns the env value if
+ * set, otherwise a dev-only default outside production, and null in production
+ * when unset (so no fake legally-approved threshold is implied).
+ */
+export function getPayoutMinimumThreshold(): string | null {
+  const configured = getEnv().PAYOUT_MINIMUM_THRESHOLD;
+  if (configured) {
+    return configured;
+  }
+  return isProduction() ? null : "1.00";
 }

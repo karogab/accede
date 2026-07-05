@@ -109,6 +109,20 @@ enum WinnerStatus {
   confirmed
 }
 
+enum PayoutStatus {
+  pending_winner_response
+  winner_responded
+  pending_kyc
+  kyc_submitted
+  under_review
+  approved
+  paid
+  rejected
+  expired
+  forfeited
+  zero_net
+}
+
 model User {
   id                String     @id @default(uuid()) @db.Uuid
   email             String     @unique @db.VarChar(320)
@@ -126,6 +140,7 @@ model User {
   legalAcceptances LegalAcceptance[]
   adViewSessions AdViewSession[]
   winners       Winner[]
+  payoutRequests PayoutRequest[]
 
   @@unique([authProvider, authSubject])
   @@map("users")
@@ -205,6 +220,7 @@ model DailyDraw {
   guesses       Guess[]
   adViewSessions AdViewSession[]
   winners       Winner[]
+  payoutRequests PayoutRequest[]
 
   @@index([status])
   @@index([dateUtc, status])
@@ -464,10 +480,51 @@ model Winner {
   draw  DailyDraw @relation(fields: [drawId], references: [id], onDelete: Cascade)
   guess Guess     @relation(fields: [guessId], references: [id], onDelete: Cascade)
   user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payoutRequest PayoutRequest?
 
   @@index([drawId])
   @@index([userId])
   @@index([status])
   @@index([drawId, rank])
   @@map("winners")
+}
+
+model PayoutRequest {
+  id                       String       @id @default(uuid()) @db.Uuid
+  winnerId                 String       @unique @map("winner_id") @db.Uuid
+  userId                   String       @map("user_id") @db.Uuid
+  drawId                   String       @map("draw_id") @db.Uuid
+  status                   PayoutStatus @default(pending_winner_response)
+  grossAmount              Decimal?     @map("gross_amount") @db.Decimal(18, 2)
+  taxWithholding           Decimal      @default(0) @map("tax_withholding") @db.Decimal(18, 2)
+  fees                     Decimal      @default(0) @db.Decimal(18, 2)
+  conversionCost           Decimal      @default(0) @map("conversion_cost") @db.Decimal(18, 2)
+  otherDeductions          Decimal      @default(0) @map("other_deductions") @db.Decimal(18, 2)
+  netAmount                Decimal?     @map("net_amount") @db.Decimal(18, 2)
+  currency                 String?      @db.Char(3)
+  minimumThreshold         Decimal?     @map("minimum_threshold") @db.Decimal(18, 2)
+  winnerResponseDeadlineAt DateTime?    @map("winner_response_deadline_at") @db.Timestamptz(3)
+  kycDeadlineAt            DateTime?    @map("kyc_deadline_at") @db.Timestamptz(3)
+  respondedAt              DateTime?    @map("responded_at") @db.Timestamptz(3)
+  kycSubmittedAt           DateTime?    @map("kyc_submitted_at") @db.Timestamptz(3)
+  reviewedAt               DateTime?    @map("reviewed_at") @db.Timestamptz(3)
+  reviewedByAdminId        String?      @map("reviewed_by_admin_id") @db.Uuid
+  approvedAt               DateTime?    @map("approved_at") @db.Timestamptz(3)
+  paidAt                   DateTime?    @map("paid_at") @db.Timestamptz(3)
+  paidReference            String?      @map("paid_reference") @db.VarChar(255)
+  rejectionReason          String?      @map("rejection_reason") @db.Text
+  internalNotes            String?      @map("internal_notes") @db.Text
+  createdAt                DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  winner Winner    @relation(fields: [winnerId], references: [id], onDelete: Cascade)
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draw   DailyDraw @relation(fields: [drawId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([drawId])
+  @@index([status])
+  @@index([status, winnerResponseDeadlineAt])
+  @@index([status, kycDeadlineAt])
+  @@map("payout_requests")
 }

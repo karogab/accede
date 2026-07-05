@@ -162,4 +162,29 @@ Phase 1 does **not** implement draws. When Phase 2 adds commit-reveal:
 - Winner records start as `pending_review`; no payout, KYC, or notification in this phase.
 - Admin ranking endpoint requires revealed + computed draw; never exposes secrets pre-reveal.
 
+---
+
+## Admin RBAC & audit hardening (Phase 7A)
+
+- Admin authorization is **deny-by-default**: every `/api/v1/admin/*` route requires an explicit permission via `requireAdminPermission` / `requireAdminRole`.
+- Permission constants and role→permission map live in `auth/admin-permissions.ts`; assertions in `auth/admin-rbac.ts`. No permission → `FORBIDDEN`.
+- Roles: `superadmin` (all), `ops`, `finance`, `support`, `readonly`. Suspended/missing admins are denied even with a valid API key.
+- `GET /admin/audit-logs` (+ `/:id`) requires `audit_logs.read`; list view redacts before/after payloads and omits IP hashes. No secrets, no raw IPs.
+- Admin list endpoints are paginated (default 25, max 100) and return **summaries**; detail endpoints stay safe.
+- Sponsor billing/prepayment fields are serialized **only** for finance/superadmin (`includeBilling`); other roles and all user/public serializers never see them.
+- `GET /admin/health` returns API/DB/Redis/UTC + a safe admin identity summary (id, role, permission count) — no secrets or env values.
+
+---
+
+## Payout, KYC & manual review (Phase 8)
+
+- **Winner selection is not payment.** Payout is a separate, manual, admin-driven workflow (`payout_requests`); no automated bank transfer, no tax-filing automation, no KYC vendor in MVP.
+- **No raw KYC documents in the database.** Government IDs/documents are handled off-platform per runbook; the app only records workflow state and non-sensitive metadata. Do not add file upload without explicitly scoped secure storage.
+- **Deadlines are server UTC only:** 7-day winner response window, then 7-day KYC window. Expiry crons (`expire-winner-responses`, `expire-kyc-deadlines`) require `CRON_SECRET`, take a Redis lock, and are idempotent.
+- **Net payout** is computed server-side: `net = gross − tax − fees − conversion − other`. Deductions and `approve`/`mark-paid` are restricted to finance/superadmin.
+- **Zero/below-threshold:** if `net <= 0` or `net < minimum_threshold` → status `zero_net`, winner receives nothing, and the prize does **not** cascade to the next participant. Threshold via `PAYOUT_MINIMUM_THRESHOLD` (dev placeholder default; production requires an explicit finance-approved value).
+- **Forfeit/cascade** (KYC failure, no response, rejection, ineligibility) promotes the next valid ranked participant atomically and deterministically. `zero_net` never cascades.
+- **All payout mutations are audited.** User-facing payout responses expose own records only — never internal notes, reviewer identity, or other users' data.
+- `mark-paid` requires prior `approved` status and a `paid_reference`; net must be `>= threshold`.
+
 See also: `docs/PRODUCT_SPEC.md`, `docs/BACKEND_ARCHITECTURE_PLAN.md`.
