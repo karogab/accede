@@ -1,6 +1,8 @@
 import { Card, CardBody } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import type { AttemptToken } from "@/lib/api/types";
+import { formatNumber } from "@/lib/utils/format";
+import { isAttemptTokenSubmittable } from "@/lib/utils/attempts";
 
 interface AttemptCardProps {
   token: AttemptToken;
@@ -8,12 +10,11 @@ interface AttemptCardProps {
 
 export function AttemptCard({ token }: AttemptCardProps) {
   const hasGuess = Boolean(token.guess);
-  const variant =
-    token.status === "available"
-      ? "accede"
-      : token.status === "consumed"
-        ? "success"
-        : "default";
+  const variant = isAttemptTokenSubmittable(token)
+    ? "accede"
+    : token.status === "consumed"
+      ? "success"
+      : "default";
 
   return (
     <Card inset>
@@ -31,7 +32,7 @@ export function AttemptCard({ token }: AttemptCardProps) {
           <div>
             <p className="text-sm text-content-secondary">Submitted guess</p>
             <p className="font-mono text-2xl tabular-nums text-content-primary">
-              {token.guess.guessNumber.toLocaleString()}
+              {formatNumber(token.guess.guessNumber)}
             </p>
             <p className="mt-1 font-mono text-xs text-content-tertiary">
               {new Date(token.guess.submittedAt).toISOString()}

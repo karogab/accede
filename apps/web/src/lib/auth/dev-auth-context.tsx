@@ -15,6 +15,8 @@ import {
   isDevAuthAvailable,
   readDevAuthFromStorage,
   writeDevAuthToStorage,
+  buildDevAuthEmail,
+  normalizeDevAuthCredentials,
 } from "@/lib/auth/dev-auth";
 
 interface DevAuthContextValue {
@@ -34,7 +36,14 @@ export function DevAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isDevMode) {
-      setCredentialsState(readDevAuthFromStorage());
+      const stored = readDevAuthFromStorage();
+      if (stored) {
+        const normalized = normalizeDevAuthCredentials(stored);
+        if (normalized.email !== stored.email) {
+          writeDevAuthToStorage(normalized);
+        }
+        setCredentialsState(normalized);
+      }
     }
     setHydrated(true);
   }, [isDevMode]);

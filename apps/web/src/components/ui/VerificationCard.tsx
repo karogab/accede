@@ -2,6 +2,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { HashDisplay } from "@/components/ui/HashDisplay";
 import type { ResultVerification } from "@/lib/api/types";
+import { formatNumber } from "@/lib/utils/format";
 
 interface VerificationCardProps {
   verification: ResultVerification;
@@ -31,7 +32,7 @@ export function VerificationCard({
               Secret number
             </p>
             <p className="font-mono text-2xl tabular-nums text-accede">
-              {secretNumber.toLocaleString()}
+              {formatNumber(secretNumber)}
             </p>
           </div>
         ) : null}

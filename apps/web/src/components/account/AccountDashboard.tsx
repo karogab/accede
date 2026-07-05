@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { LoadingSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { formatNumber } from "@/lib/utils/format";
 
 export function AccountDashboard() {
   const { credentials } = useDevAuth();
@@ -36,8 +37,8 @@ export function AccountDashboard() {
     setError(null);
     try {
       const drawResult = await api.getCurrentDraw();
-      setDraw(drawResult.draw);
-      const dateUtc = drawResult.draw?.dateUtc;
+      setDraw(drawResult);
+      const dateUtc = drawResult.dateUtc;
       const [eligibilityResult, attemptsResult, guessesResult, payoutsResult] =
         await Promise.all([
           api.getEligibility(credentials),
@@ -128,7 +129,7 @@ export function AccountDashboard() {
           ) : (
             guesses.map((guess) => (
               <p key={guess.id} className="font-mono text-sm">
-                {guess.guessNumber.toLocaleString()} · {guess.submittedAt}
+                {formatNumber(guess.guessNumber)} · {guess.submittedAt}
               </p>
             ))
           )}

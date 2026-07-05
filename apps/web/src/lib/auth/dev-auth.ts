@@ -2,6 +2,26 @@ import type { DevAuthCredentials } from "@/lib/api/types";
 
 const STORAGE_KEY = "accede-dev-auth";
 
+export function buildDevAuthEmail(subject: string): string {
+  const trimmed = subject.trim();
+  return `${trimmed || "dev-user"}@dev.accede.local`;
+}
+
+export function normalizeDevAuthCredentials(
+  credentials: DevAuthCredentials,
+): DevAuthCredentials {
+  if (
+    credentials.email === "user@example.com" ||
+    credentials.email.endsWith("@example.com")
+  ) {
+    return {
+      ...credentials,
+      email: buildDevAuthEmail(credentials.subject),
+    };
+  }
+  return credentials;
+}
+
 export function isDevAuthAvailable(): boolean {
   return process.env.NODE_ENV === "development";
 }

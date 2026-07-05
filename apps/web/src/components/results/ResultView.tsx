@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { LoadingSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { formatNumber } from "@/lib/utils/format";
 
 interface ResultViewProps {
   dateUtc: string;
@@ -76,7 +77,7 @@ export function ResultView({ dateUtc }: ResultViewProps) {
             <Badge variant="success">{draw.status}</Badge>
           </div>
           <p className="font-mono text-4xl tabular-nums text-accede">
-            {draw.secretNumber.toLocaleString()}
+            {formatNumber(draw.secretNumber)}
           </p>
           <p className="text-sm text-content-secondary">
             Winning number revealed after commit-reveal. Verify independently below.
@@ -98,7 +99,9 @@ export function ResultView({ dateUtc }: ResultViewProps) {
               <p className="text-sm text-content-secondary">
                 Closest guess:{" "}
                 <span className="font-mono text-content-primary">
-                  {winnerSummary.winningGuessNumber?.toLocaleString()}
+                  {winnerSummary.winningGuessNumber !== null
+                    ? formatNumber(winnerSummary.winningGuessNumber)
+                    : "—"}
                 </span>{" "}
                 — {winnerSummary.absoluteDelta} away
               </p>
@@ -129,7 +132,7 @@ export function ResultView({ dateUtc }: ResultViewProps) {
                 className="rounded-md border border-border-subtle p-4"
               >
                 <p className="font-mono text-2xl tabular-nums">
-                  {guess.guessNumber.toLocaleString()}
+                  {formatNumber(guess.guessNumber)}
                 </p>
                 <p className="mt-2 text-sm text-content-secondary">
                   Delta: {guess.absoluteDelta ?? "—"} · Rank:{" "}

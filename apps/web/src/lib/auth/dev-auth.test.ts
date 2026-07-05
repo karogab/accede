@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  buildDevAuthEmail,
   buildDevAuthHeaders,
   isDevAuthAvailable,
+  normalizeDevAuthCredentials,
   readDevAuthFromStorage,
 } from "@/lib/auth/dev-auth";
 
@@ -26,5 +28,18 @@ describe("dev auth", () => {
 
   it("readDevAuthFromStorage returns null without window", () => {
     expect(readDevAuthFromStorage()).toBeNull();
+  });
+
+  it("builds unique dev email per subject", () => {
+    expect(buildDevAuthEmail("user-123")).toBe("user-123@dev.accede.local");
+  });
+
+  it("normalizes legacy example.com dev emails", () => {
+    expect(
+      normalizeDevAuthCredentials({
+        subject: "user-123",
+        email: "user@example.com",
+      }).email,
+    ).toBe("user-123@dev.accede.local");
   });
 });

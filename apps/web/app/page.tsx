@@ -11,13 +11,12 @@ import { apiRequest } from "@/lib/api/client";
 import type { PublicDraw } from "@/lib/api/types";
 import { stripUnrevealedSecrets } from "@/lib/safety/draw";
 import { getMsUntilUtcMidnight } from "@/lib/utils/date";
+import { formatNumber } from "@/lib/utils/format";
 
 async function getCurrentDraw(): Promise<PublicDraw | null> {
   try {
-    const result = await apiRequest<{ draw: PublicDraw | null }>(
-      "/draws/current",
-    );
-    return result.draw ? stripUnrevealedSecrets(result.draw) : null;
+    const draw = await apiRequest<PublicDraw>("/draws/current");
+    return stripUnrevealedSecrets(draw);
   } catch {
     return null;
   }
@@ -78,8 +77,8 @@ export default async function HomePage() {
                     Today&apos;s range
                   </p>
                   <p className="font-mono text-3xl tabular-nums">
-                    {draw.minNumber.toLocaleString()} –{" "}
-                    {draw.maxNumber.toLocaleString()}
+                    {formatNumber(draw.minNumber)} –{" "}
+                    {formatNumber(draw.maxNumber)}
                   </p>
                 </div>
                 {draw.commitHash ? (

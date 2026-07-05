@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useDevAuth } from "@/lib/auth/dev-auth-context";
+import { buildDevAuthEmail } from "@/lib/auth/dev-auth";
 import { InlineNotice } from "@/components/ui/InlineNotice";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +12,7 @@ export function DevAuthBanner() {
     useDevAuth();
   const [subject, setSubject] = useState(credentials?.subject ?? "user-123");
   const [email, setEmail] = useState(
-    credentials?.email ?? "user@example.com",
+    credentials?.email ?? buildDevAuthEmail("user-123"),
   );
   const [expanded, setExpanded] = useState(!credentials);
 
@@ -52,12 +53,22 @@ export function DevAuthBanner() {
             <Input
               label="Subject"
               value={subject}
-              onChange={(event) => setSubject(event.target.value)}
+              onChange={(event) => {
+                const nextSubject = event.target.value;
+                setSubject(nextSubject);
+                if (
+                  email === buildDevAuthEmail(subject) ||
+                  email === "user@example.com"
+                ) {
+                  setEmail(buildDevAuthEmail(nextSubject));
+                }
+              }}
             />
             <Input
               label="Email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              hint="Use a unique email per subject in local dev."
             />
             <div className="flex items-end">
               <Button

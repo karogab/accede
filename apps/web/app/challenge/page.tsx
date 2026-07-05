@@ -6,10 +6,8 @@ import { stripUnrevealedSecrets } from "@/lib/safety/draw";
 
 async function getCurrentDraw(): Promise<PublicDraw | null> {
   try {
-    const result = await apiRequest<{ draw: PublicDraw | null }>(
-      "/draws/current",
-    );
-    return result.draw ? stripUnrevealedSecrets(result.draw) : null;
+    const draw = await apiRequest<PublicDraw>("/draws/current");
+    return stripUnrevealedSecrets(draw);
   } catch {
     return null;
   }

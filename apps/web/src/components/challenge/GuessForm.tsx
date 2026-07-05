@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { InlineNotice } from "@/components/ui/InlineNotice";
 import { Card, CardBody } from "@/components/ui/Card";
 import type { PublicDraw } from "@/lib/api/types";
+import { formatNumber } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
 interface GuessFormProps {
@@ -81,8 +82,8 @@ export function GuessForm({
           />
           <div>
             <div className="mb-2 flex justify-between text-xs text-content-tertiary">
-              <span>{draw.minNumber.toLocaleString()}</span>
-              <span>{draw.maxNumber.toLocaleString()}</span>
+              <span>{formatNumber(draw.minNumber)}</span>
+              <span>{formatNumber(draw.maxNumber)}</span>
             </div>
             <div className="relative h-2 rounded-full bg-surface-elevated-2">
               <div

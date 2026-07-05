@@ -19,6 +19,7 @@ import { LoadingSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getBlockedTitle } from "@/lib/utils/errors";
+import { isAttemptTokenSubmittable } from "@/lib/utils/attempts";
 import Link from "next/link";
 
 interface ChallengeViewProps {
@@ -68,10 +69,17 @@ export function ChallengeView({ initialDraw }: ChallengeViewProps) {
     () => tokens.find((token) => token.source === "sponsor_ad"),
     [tokens],
   );
-  const availableFreeToken =
-    freeToken?.status === "available" ? freeToken : null;
-  const availableSponsorToken =
-    sponsorToken?.status === "available" ? sponsorToken : null;
+  const submittableFreeToken = useMemo(
+    () => (freeToken && isAttemptTokenSubmittable(freeToken) ? freeToken : null),
+    [freeToken],
+  );
+  const submittableSponsorToken = useMemo(
+    () =>
+      sponsorToken && isAttemptTokenSubmittable(sponsorToken)
+        ? sponsorToken
+        : null,
+    [sponsorToken],
+  );
 
   async function handleClaimFree() {
     if (!credentials) return;
@@ -157,12 +165,12 @@ export function ChallengeView({ initialDraw }: ChallengeViewProps) {
               ))}
           </section>
 
-          {availableFreeToken ? (
+          {submittableFreeToken ? (
             <GuessForm
               draw={draw}
-              attemptTokenId={availableFreeToken.id}
+              attemptTokenId={submittableFreeToken.id}
               onSubmit={(guessNumber) =>
-                handleSubmitGuess(availableFreeToken.id, guessNumber)
+                handleSubmitGuess(submittableFreeToken.id, guessNumber)
               }
               label="Submit free guess"
             />
@@ -180,12 +188,12 @@ export function ChallengeView({ initialDraw }: ChallengeViewProps) {
             </InlineNotice>
           )}
 
-          {availableSponsorToken ? (
+          {submittableSponsorToken ? (
             <GuessForm
               draw={draw}
-              attemptTokenId={availableSponsorToken.id}
+              attemptTokenId={submittableSponsorToken.id}
               onSubmit={(guessNumber) =>
-                handleSubmitGuess(availableSponsorToken.id, guessNumber)
+                handleSubmitGuess(submittableSponsorToken.id, guessNumber)
               }
               label="Submit sponsor guess"
             />

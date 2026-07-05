@@ -7,6 +7,7 @@ import { CountdownTimer } from "@/components/ui/CountdownTimer";
 import type { PublicDraw } from "@/lib/api/types";
 import { stripUnrevealedSecrets } from "@/lib/safety/draw";
 import { getMsUntilUtcMidnight } from "@/lib/utils/date";
+import { formatNumber } from "@/lib/utils/format";
 
 interface DrawStatusCardProps {
   draw: PublicDraw;
@@ -35,8 +36,8 @@ export function DrawStatusCard({ draw }: DrawStatusCardProps) {
             Valid range
           </p>
           <p className="mt-1 font-mono text-2xl tabular-nums">
-            {safeDraw.minNumber.toLocaleString()} –{" "}
-            {safeDraw.maxNumber.toLocaleString()}
+            {formatNumber(safeDraw.minNumber)} –{" "}
+            {formatNumber(safeDraw.maxNumber)}
           </p>
         </div>
         <CountdownTimer

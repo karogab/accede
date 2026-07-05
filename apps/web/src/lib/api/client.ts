@@ -82,7 +82,7 @@ export function parseApiError(payload: unknown): ApiErrorEnvelope {
 }
 
 export const api = {
-  getCurrentDraw(): Promise<{ draw: PublicDraw | null }> {
+  getCurrentDraw(): Promise<PublicDraw> {
     return apiRequest("/draws/current");
   },
 
