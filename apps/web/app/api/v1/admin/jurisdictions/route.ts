@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { validationError } from "@/server/api/errors";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import {
   createJurisdictionAdmin,
   listJurisdictionsAdmin,
@@ -21,8 +22,7 @@ export async function GET(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    await authenticateAdmin(request);
+    await requireAdminPermission(request, ADMIN_PERMISSIONS.JURISDICTIONS_READ);
     const parsed = querySchema.safeParse({
       page: request.nextUrl.searchParams.get("page") ?? undefined,
       pageSize: request.nextUrl.searchParams.get("pageSize") ?? undefined,
@@ -46,8 +46,10 @@ export async function POST(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    const admin = await authenticateAdmin(request);
+    const admin = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.JURISDICTIONS_WRITE,
+    );
     const body: unknown = await request.json();
     const parsed = createJurisdictionSchema.safeParse(body);
     if (!parsed.success) {

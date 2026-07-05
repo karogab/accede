@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { validationError } from "@/server/api/errors";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import {
   createLegalDocumentAdmin,
   listLegalDocumentsAdmin,
@@ -22,8 +23,7 @@ export async function GET(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    await authenticateAdmin(request);
+    await requireAdminPermission(request, ADMIN_PERMISSIONS.LEGAL_DOCUMENTS_READ);
     const parsed = querySchema.safeParse({
       jurisdictionId:
         request.nextUrl.searchParams.get("jurisdictionId") ?? undefined,
@@ -50,8 +50,10 @@ export async function POST(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    const admin = await authenticateAdmin(request);
+    const admin = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.LEGAL_DOCUMENTS_WRITE,
+    );
     const body: unknown = await request.json();
     const parsed = createLegalDocumentSchema.safeParse(body);
     if (!parsed.success) {

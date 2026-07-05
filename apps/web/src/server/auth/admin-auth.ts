@@ -1,4 +1,4 @@
-import type { AuthenticatedAdmin } from "@accede/shared";
+import type { AdminRole, AuthenticatedAdmin } from "@accede/shared";
 import type { NextRequest } from "next/server";
 import { prisma } from "../db/prisma";
 import {
@@ -7,6 +7,8 @@ import {
   isDevelopment,
 } from "../config/env";
 import { forbiddenError, unauthorizedError } from "../api/errors";
+import type { AdminPermission } from "./admin-permissions";
+import { assertAdminPermission, assertAdminRole } from "./admin-rbac";
 
 const ADMIN_API_KEY_HEADER = "x-admin-api-key";
 
@@ -60,4 +62,41 @@ export function requireAdminAuthConfigured(): void {
   if (!isAdminAuthConfigured() && !isDevelopment()) {
     throw forbiddenError("Admin API access is disabled.");
   }
+}
+
+/**
+ * Single entrypoint that validates admin auth configuration and resolves the
+ * authenticated admin. Prefer this over calling requireAdminAuthConfigured +
+ * authenticateAdmin separately.
+ */
+export async function requireAdmin(
+  request: NextRequest,
+): Promise<AuthenticatedAdmin> {
+  requireAdminAuthConfigured();
+  return authenticateAdmin(request);
+}
+
+/**
+ * Resolve the authenticated admin and enforce a required RBAC permission.
+ * Deny-by-default: throws UNAUTHORIZED/FORBIDDEN before returning.
+ */
+export async function requireAdminPermission(
+  request: NextRequest,
+  permission: AdminPermission,
+): Promise<AuthenticatedAdmin> {
+  const admin = await requireAdmin(request);
+  assertAdminPermission(admin, permission);
+  return admin;
+}
+
+/**
+ * Resolve the authenticated admin and enforce that they hold one of the roles.
+ */
+export async function requireAdminRole(
+  request: NextRequest,
+  roles: readonly AdminRole[],
+): Promise<AuthenticatedAdmin> {
+  const admin = await requireAdmin(request);
+  assertAdminRole(admin, roles);
+  return admin;
 }

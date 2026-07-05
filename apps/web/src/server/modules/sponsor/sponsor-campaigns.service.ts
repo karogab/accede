@@ -1,4 +1,5 @@
 import type {
+  AdminRole,
   CreateSponsorCampaignInput,
   RecordPrepaymentInput,
   UpdateCampaignStatusInput,
@@ -25,6 +26,13 @@ export interface AdminMutationContext {
   requestId: string;
   actorId: string;
   ipHash?: string | null;
+  /** Whether the acting admin may see billing/prepayment fields in the response. */
+  includeBilling?: boolean;
+}
+
+/** Billing/prepayment fields are visible only to finance and superadmin. */
+export function canViewSponsorBilling(role: AdminRole): boolean {
+  return role === "finance" || role === "superadmin";
 }
 
 function validateCampaignReadyForLive(
@@ -93,6 +101,7 @@ export async function listCampaignsAdmin(
   page: number,
   pageSize: number,
   status?: SponsorCampaign["status"],
+  includeBilling = true,
 ) {
   const skip = (page - 1) * pageSize;
   const { campaigns, total } = await campaignsRepository.listCampaignsAdmin({
@@ -102,7 +111,9 @@ export async function listCampaignsAdmin(
   });
 
   return {
-    campaigns: campaigns.map(serializeSponsorCampaignAdmin),
+    campaigns: campaigns.map((campaign) =>
+      serializeSponsorCampaignAdmin(campaign, { includeBilling }),
+    ),
     pagination: {
       page,
       pageSize,
@@ -136,7 +147,9 @@ export async function createCampaignAdmin(
     requestId: context.requestId,
   });
 
-  return serializeSponsorCampaignAdmin(created);
+  return serializeSponsorCampaignAdmin(created, {
+    includeBilling: context.includeBilling ?? true,
+  });
 }
 
 export async function updateCampaignAdmin(
@@ -202,7 +215,9 @@ export async function updateCampaignAdmin(
     requestId: context.requestId,
   });
 
-  return serializeSponsorCampaignAdmin(updated);
+  return serializeSponsorCampaignAdmin(updated, {
+    includeBilling: context.includeBilling ?? true,
+  });
 }
 
 export async function recordPrepaymentAdmin(
@@ -234,7 +249,9 @@ export async function recordPrepaymentAdmin(
     requestId: context.requestId,
   });
 
-  return serializeSponsorCampaignAdmin(updated);
+  return serializeSponsorCampaignAdmin(updated, {
+    includeBilling: context.includeBilling ?? true,
+  });
 }
 
 export async function updateCampaignStatusAdmin(
@@ -268,7 +285,9 @@ export async function updateCampaignStatusAdmin(
     requestId: context.requestId,
   });
 
-  return serializeSponsorCampaignAdmin(updated);
+  return serializeSponsorCampaignAdmin(updated, {
+    includeBilling: context.includeBilling ?? true,
+  });
 }
 
 export async function expireStaleAdSessions(now = new Date()) {

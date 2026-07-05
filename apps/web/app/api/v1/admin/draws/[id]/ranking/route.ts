@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { validationError } from "@/server/api/errors";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import { getAdminDrawRanking } from "@/server/modules/winners/winners.service";
 import { adminRankingQuerySchema } from "@/server/modules/winners/winners.schemas";
 
@@ -13,8 +14,7 @@ export async function GET(
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    await authenticateAdmin(request);
+    await requireAdminPermission(request, ADMIN_PERMISSIONS.DRAWS_RANKING);
     const { id } = await context.params;
     const parsed = adminRankingQuerySchema.safeParse({
       page: request.nextUrl.searchParams.get("page") ?? undefined,

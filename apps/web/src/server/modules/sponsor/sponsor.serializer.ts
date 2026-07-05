@@ -104,9 +104,20 @@ export function serializeSponsorCampaignUser(
   };
 }
 
+export interface SponsorCampaignAdminSerializeOptions {
+  /**
+   * Whether to include billing/prepayment fields. Only finance/superadmin
+   * should see billing. Defaults to true for backward compatibility; callers
+   * on read/mutation paths pass the role-derived value explicitly.
+   */
+  includeBilling?: boolean;
+}
+
 export function serializeSponsorCampaignAdmin(
   campaign: SponsorCampaign,
+  options: SponsorCampaignAdminSerializeOptions = {},
 ): SponsorCampaignAdminResponse {
+  const includeBilling = options.includeBilling ?? true;
   return {
     id: campaign.id,
     title: campaign.title,
@@ -123,12 +134,15 @@ export function serializeSponsorCampaignAdmin(
     completionRule: campaign.completionRule,
     status: campaign.status,
     priority: campaign.priority,
-    prepaymentAmount: campaign.prepaymentAmount?.toString() ?? null,
-    prepaymentCurrency: campaign.prepaymentCurrency,
-    prepaymentReceivedAt: campaign.prepaymentReceivedAt
-      ? campaign.prepaymentReceivedAt.toISOString()
+    prepaymentAmount: includeBilling
+      ? (campaign.prepaymentAmount?.toString() ?? null)
       : null,
-    prepaymentReference: campaign.prepaymentReference,
+    prepaymentCurrency: includeBilling ? campaign.prepaymentCurrency : null,
+    prepaymentReceivedAt:
+      includeBilling && campaign.prepaymentReceivedAt
+        ? campaign.prepaymentReceivedAt.toISOString()
+        : null,
+    prepaymentReference: includeBilling ? campaign.prepaymentReference : null,
     utmCampaign: campaign.utmCampaign,
     createdByAdminId: campaign.createdByAdminId,
     createdAt: campaign.createdAt.toISOString(),

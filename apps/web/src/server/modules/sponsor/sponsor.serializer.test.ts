@@ -87,6 +87,18 @@ describe("sponsor serializers", () => {
     expect(JSON.stringify(payload)).not.toContain("secretNumber");
   });
 
+  it("admin campaign payload hides billing when includeBilling is false", () => {
+    const payload = serializeSponsorCampaignAdmin(campaign, {
+      includeBilling: false,
+    });
+    expect(payload.prepaymentReference).toBeNull();
+    expect(payload.prepaymentReceivedAt).toBeNull();
+    expect(payload.prepaymentAmount).toBeNull();
+    expect(payload.prepaymentCurrency).toBeNull();
+    expect(JSON.stringify(payload)).not.toContain("ref-secret");
+    expect(payload.title).toBe(campaign.title);
+  });
+
   it("user session payload omits fraud hashes", () => {
     const payload = serializeAdViewSessionUser(session, token);
     expect(payload.token?.source).toBe("sponsor_ad");

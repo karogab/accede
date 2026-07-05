@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import { getAdminWinnerById } from "@/server/modules/winners/winners.service";
 
 export async function GET(
@@ -11,8 +12,7 @@ export async function GET(
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    await authenticateAdmin(request);
+    await requireAdminPermission(request, ADMIN_PERMISSIONS.WINNERS_READ);
     const { id } = await context.params;
     const result = await getAdminWinnerById(id);
     return jsonSuccess(result, requestId);

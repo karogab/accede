@@ -2,10 +2,14 @@ import type { NextRequest } from "next/server";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { validationError } from "@/server/api/errors";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import { getEnv } from "@/server/config/env";
 import { extractClientIp, hashIpAddress } from "@/server/security/ip-hash";
-import { updateCampaignAdmin } from "@/server/modules/sponsor/sponsor-campaigns.service";
+import {
+  canViewSponsorBilling,
+  updateCampaignAdmin,
+} from "@/server/modules/sponsor/sponsor-campaigns.service";
 import { updateSponsorCampaignSchema } from "@/server/modules/sponsor/sponsor.schemas";
 
 export async function PATCH(
@@ -15,8 +19,10 @@ export async function PATCH(
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    const admin = await authenticateAdmin(request);
+    const admin = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.SPONSOR_CAMPAIGNS_WRITE,
+    );
     const { id } = await context.params;
     const body: unknown = await request.json();
     const parsed = updateSponsorCampaignSchema.safeParse(body);
@@ -35,6 +41,7 @@ export async function PATCH(
       requestId,
       actorId: admin.id,
       ipHash,
+      includeBilling: canViewSponsorBilling(admin.role),
     });
 
     return jsonSuccess(campaign, requestId);

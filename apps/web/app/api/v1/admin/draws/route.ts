@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import {
   adminContext,
   createScheduledDraw,
@@ -16,8 +17,7 @@ export async function GET(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    await authenticateAdmin(request);
+    await requireAdminPermission(request, ADMIN_PERMISSIONS.DRAWS_READ);
     const draws = await listDrawsAdminSafe();
     return jsonSuccess({ draws }, requestId);
   } catch (error) {
@@ -29,8 +29,10 @@ export async function POST(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    const admin = await authenticateAdmin(request);
+    const admin = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.DRAWS_WRITE,
+    );
     const body: unknown = await request.json();
     const parsed = createDrawSchema.safeParse(body);
     if (!parsed.success) {

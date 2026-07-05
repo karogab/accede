@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { validationError } from "@/server/api/errors";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import { listAttemptTokensAdmin } from "@/server/modules/attempts/attempts.service";
 
 const querySchema = z.object({
@@ -19,8 +20,7 @@ export async function GET(request: NextRequest) {
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    await authenticateAdmin(request);
+    await requireAdminPermission(request, ADMIN_PERMISSIONS.ATTEMPT_TOKENS_READ);
 
     const parsed = querySchema.safeParse({
       drawId: request.nextUrl.searchParams.get("drawId") ?? undefined,

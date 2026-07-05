@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getOrCreateRequestId } from "@/server/api/request-id";
 import { handleRouteError, jsonSuccess } from "@/server/api/response";
-import { authenticateAdmin, requireAdminAuthConfigured } from "@/server/auth/admin-auth";
+import { requireAdminPermission } from "@/server/auth/admin-auth";
+import { ADMIN_PERMISSIONS } from "@/server/auth/admin-permissions";
 import {
   adminContext,
   closeDraw,
@@ -22,8 +23,10 @@ export async function POST(
   const requestId = getOrCreateRequestId(request);
 
   try {
-    requireAdminAuthConfigured();
-    const admin = await authenticateAdmin(request);
+    const admin = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.DRAWS_LIFECYCLE,
+    );
     const { id } = await params;
     const parsed = drawIdParamSchema.safeParse(id);
     if (!parsed.success) {
