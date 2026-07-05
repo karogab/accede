@@ -160,6 +160,8 @@ Free attempt tokens and guess submission with privacy rules and tie-break-ready 
 
 ## Phase 4: Sponsor Ad Sessions
 
+### Status: **Implemented**
+
 ### Goal
 
 Admin-managed sponsor campaigns and server-validated ad view sessions that mint sponsor attempt tokens.
@@ -172,14 +174,14 @@ Admin-managed sponsor campaigns and server-validated ad view sessions that mint 
 
 | Item | Details |
 |------|---------|
-| Tables | `sponsor_campaigns`, `ad_view_sessions` |
-| Object storage | Media upload/reference for campaigns |
+| Tables | `sponsor_campaigns`, `ad_view_sessions`, `analytics_events` |
+| Object storage | Media URL/reference for campaigns (signed URLs deferred) |
 | Admin CRUD | Campaign lifecycle + prepayment gate |
 | Session flow | Start → heartbeat (optional) → complete |
 | Token mint | One sponsor token per user per draw on valid complete |
-| Campaign selection | Priority + date window + status = live |
-| Analytics events | Raw `sponsor.impression`, `sponsor.complete` events |
-| Tests | Fake fast complete rejected; double complete rejected |
+| Campaign selection | Priority + date window + status = live + prepaid |
+| Analytics events | Raw `sponsor.session_started`, `sponsor.completed`, etc. |
+| Tests | Fake fast complete rejected; double complete rejected; concurrency |
 
 ### Exit criteria
 
@@ -200,9 +202,11 @@ Admin-managed sponsor campaigns and server-validated ad view sessions that mint 
 
 ## Phase 5: Winner Selection
 
+### Status: **Implemented**
+
 ### Goal
 
-Post-reveal ranking, co-winner split, and winner records with notification queue.
+Post-reveal ranking, co-winner split, and winner records (mathematical winner only — no payout).
 
 ### Entry criteria
 
@@ -213,24 +217,23 @@ Post-reveal ranking, co-winner split, and winner records with notification queue
 | Item | Details |
 |------|---------|
 | Tables | `winners` |
-| Job | `compute_winners` after reveal |
-| Ranking SQL | `ORDER BY absolute_delta ASC, submitted_at ASC` |
-| Co-winners | Equal gross share when delta + timestamp match at ms |
+| Job | `compute_winners` after reveal (admin + cron) |
+| Ranking | `absolute_delta ASC`, `submitted_at ASC`, co-winners on exact ms match |
 | Invalidation hook | Exclude `is_valid = false` guesses |
-| Public API | `GET /results/:dateUtc` — winner summary + user comparison |
-| Notification job | Email winner(s) with 7-day response deadline |
-| Admin API | List winners, trigger notify, forfeit |
+| Public API | `GET /results/:dateUtc` — winner summary + own user result only |
+| Admin API | `POST /admin/draws/:id/compute-winners`, `GET /admin/winners`, ranking |
+| Cron | `POST /internal/cron/compute-winners` |
 
 ### Exit criteria
 
-- Winners computed automatically for test draws.
+- Winners computed idempotently for revealed draws.
 - Tie-break ordering matches product rules in test fixtures.
 - Co-winner split amounts sum to gross prize.
-- User result shows own delta, not live leaderboard of all guesses.
+- User result shows own delta/rank, not live leaderboard.
 
 ### Out of scope
 
-- KYC integration, automated payout.
+- KYC integration, automated payout, winner notification emails (Phase 8).
 
 ### Estimated duration
 

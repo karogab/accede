@@ -597,7 +597,8 @@ Base path: `/api/v1`. All times ISO 8601 UTC. Auth = Bearer unless noted.
 | POST | `/sponsor/sessions/:id/complete` | Server validates → mints sponsor token if valid |
 | POST | `/guesses` | Body: `{ attemptTokenId, guessNumber }` — atomic consume |
 | GET | `/guesses/me` | Own guesses only (active or historical) |
-| GET | `/results/:dateUtc` | Post-reveal: winner summary, user's result, verification data |
+| GET | `/results/:dateUtc` | Post-reveal + computed: winner summary, verification, optional authed user result |
+| GET | `/results/:dateUtc/me` | Authenticated user's own guesses/rank for a computed draw |
 | GET | `/account/profile` | Profile + KYC status |
 | PATCH | `/account/profile` | Update country, DOB, residency declaration |
 | GET | `/account/payouts` | Payout history |
@@ -613,13 +614,15 @@ Base path: `/api/v1`. All times ISO 8601 UTC. Auth = Bearer unless noted.
 | GET/POST/PATCH | `/admin/draws` | Create/configure draws |
 | POST | `/admin/draws/:id/commit` | Publish commit hash |
 | POST | `/admin/draws/:id/reveal` | Trigger reveal (or system cron) |
-| POST | `/admin/draws/:id/compute-winners` | Run ranking job |
+| POST | `/admin/draws/:id/compute-winners` | Run ranking job (idempotent) |
+| GET | `/admin/draws/:id/ranking` | Paginated valid-guess ranking (revealed + computed only) |
 | GET/POST/PATCH | `/admin/sponsor-campaigns` | Campaign CRUD |
 | POST | `/admin/sponsor-campaigns/:id/record-prepayment` | Gate go-live |
 | GET | `/admin/ad-sessions` | Filter/search sessions |
 | GET | `/admin/attempt-tokens` | Inspect tokens |
 | GET | `/admin/guesses` | Search guesses |
-| GET | `/admin/winners` | Review winners |
+| GET | `/admin/winners` | Review winners (filter by draw/user/status) |
+| GET | `/admin/winners/:id` | Winner detail (admin-safe) |
 | POST | `/admin/winners/:id/notify` | Send notification |
 | POST | `/admin/winners/:id/forfeit` | Escalate to next rank |
 | GET/PATCH | `/admin/payouts/:id` | Review and mark paid |
@@ -632,7 +635,8 @@ Base path: `/api/v1`. All times ISO 8601 UTC. Auth = Bearer unless noted.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| POST | `/internal/jobs/reveal-due-draws` | Cron-triggered |
+| POST | `/internal/cron/reveal-draws` | Cron-triggered reveal |
+| POST | `/internal/cron/compute-winners` | Cron-triggered winner computation (CRON_SECRET) |
 | POST | `/internal/jobs/expire-payout-deadlines` | Cron-triggered |
 | POST | `/webhooks/kyc` | Future KYC provider |
 

@@ -131,9 +131,35 @@ Phase 1 does **not** implement draws. When Phase 2 adds commit-reveal:
 - Enforced today on `POST /attempts/free/claim` and `POST /guesses` (before token mint/consume).
 - Server evaluates jurisdiction rules from DB; frontend declarations are inputs only, never truth.
 - Unknown/unsupported jurisdiction → block (`ELIGIBILITY_JURISDICTION_NOT_SUPPORTED` / `PROFILE_INCOMPLETE`).
-- MVP: regions with `sponsor_ad_allowed=false` block **all** prize participation.
+- MVP: regions with `sponsor_ad_allowed=false` block **all** prize participation (free claim, guess submit, sponsor sessions).
 - Legal acceptance stored append-only with document version + jurisdiction snapshots; IP/user-agent hashed.
-- User-facing responses must not include admin `notes`, raw DOB, or draft legal documents.
 - Admin jurisdiction/legal mutations require audit logs (id/version/status snapshots only).
+
+---
+
+## Sponsor ad validation (Phase 4)
+
+- **Never trust client watch duration or start time.** Elapsed time is computed from server `started_at` to server `now`.
+- **Heartbeats are analytics only** — they do not prove completion.
+- **Tokens are minted only on valid `/complete`** after server-side rule checks.
+- **One completed session → one `sponsor_ad` token** per user per draw (DB unique + transactional claim).
+- **Concurrent complete requests** use atomic session status transition + unique token constraint.
+- **Started sessions expire after 30 minutes**; expired sessions cannot complete (`POST /api/v1/internal/cron/expire-ad-sessions`).
+- **Prepayment required** before campaign status can become `live` or `scheduled`.
+- **User-facing serializers** must not expose prepayment fields, fraud hashes, or draw secrets.
+- **IP and device fingerprint** stored as hashes only.
+- **Google/passive ads** have no token mint path in this phase.
+
+---
+
+## Winner selection (Phase 5)
+
+- Winners computed **only after reveal** with verified commit hash (`HASH_VERIFICATION_FAILED` aborts compute).
+- Ranking is server-side only: `absolute_delta = abs(guess - secret)`, then `submitted_at`, co-winners on exact ms match.
+- `winner_computed_at` + transactional `FOR UPDATE` lock prevent duplicate winner rows under concurrent admin/cron compute.
+- Public `GET /results/:dateUtc` exposes anonymized winner summary and **only the authenticated user's own guesses** — no full leaderboard.
+- Before reveal: no `secretNumber`/`salt`/delta/rank in public result responses (`DRAW_NOT_REVEALED` / `RESULT_NOT_COMPUTED`).
+- Winner records start as `pending_review`; no payout, KYC, or notification in this phase.
+- Admin ranking endpoint requires revealed + computed draw; never exposes secrets pre-reveal.
 
 See also: `docs/PRODUCT_SPEC.md`, `docs/BACKEND_ARCHITECTURE_PLAN.md`.

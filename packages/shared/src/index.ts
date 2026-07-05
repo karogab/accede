@@ -7,3 +7,5 @@ export * from "./draws";
 export * from "./attempts";
 export * from "./guesses";
 export * from "./eligibility";
+export * from "./sponsor";
+export * from "./winners";

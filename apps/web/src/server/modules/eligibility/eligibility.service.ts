@@ -3,6 +3,7 @@ import type { EligibilityCheckInput } from "@accede/shared";
 import { REQUIRED_LEGAL_DOCUMENT_SLUGS } from "@accede/shared";
 import { isAgeEligible, parseDateOfBirth } from "./age";
 import { eligibilityBlockedError } from "./eligibility.errors";
+import { sponsorAdNotAllowedError } from "../sponsor/sponsor.errors";
 import * as eligibilityRepository from "./eligibility.repository";
 import { serializeJurisdictionSummary } from "./eligibility.serializer";
 import type {
@@ -426,6 +427,28 @@ export async function assertCanSubmitGuess(
   now = new Date(),
 ) {
   return assertCanParticipate(userId, now);
+}
+
+export async function assertSponsorAdAllowed(userId: string, _now = new Date()) {
+  const profile = await eligibilityRepository.findUserProfile(userId);
+  if (!profile) {
+    throw eligibilityBlockedError(
+      blocked(
+        "needs_profile",
+        "PROFILE_INCOMPLETE",
+        "Complete your profile with country and date of birth",
+      ),
+    );
+  }
+
+  const jurisdiction = await resolveUserJurisdiction(
+    profileFromUserProfile(profile),
+  );
+  if (!jurisdiction || !jurisdiction.sponsorAdAllowed) {
+    throw sponsorAdNotAllowedError();
+  }
+
+  return jurisdiction;
 }
 
 export function profileFromUserProfile(profile: UserProfile): ProfileEligibilityInput {

@@ -269,13 +269,102 @@ curl -s http://localhost:3000/api/v1/eligibility \
 # 5. List + accept legal docs, then claim/submit guess (Phase 3 endpoints)
 ```
 
-**Play paths enforce eligibility:** free token claim and guess submit call the central eligibility service before minting/consuming tokens.
+**Play paths enforce eligibility:** free token claim, guess submit, and sponsor session start call the central eligibility service before minting/consuming tokens.
+
+**MVP rule:** jurisdictions with `sponsorAdAllowed=false` block **all** prize participation (free claim, guess submit, sponsor sessions), not sponsor flows alone.
+
+## Phase 4 — Sponsor ad session dev flow
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/v1/sponsor/sessions` | User | Start ad view session (no token yet) |
+| POST | `/api/v1/sponsor/sessions/:id/heartbeat` | User | Optional analytics heartbeat |
+| POST | `/api/v1/sponsor/sessions/:id/complete` | User | Server-validated completion → mint `sponsor_ad` token |
+| POST | `/api/v1/sponsor/sessions/:id/click` | User | Track click, return target URL |
+| GET | `/api/v1/sponsor/sessions/me?draw=YYYY-MM-DD` | User | Own session state for draw |
+| GET/POST | `/api/v1/admin/sponsor-campaigns` | Admin | List/create campaigns |
+| PATCH | `/api/v1/admin/sponsor-campaigns/:id` | Admin | Update campaign |
+| POST | `/api/v1/admin/sponsor-campaigns/:id/record-prepayment` | Admin | Record prepayment |
+| POST | `/api/v1/admin/sponsor-campaigns/:id/status` | Admin | Change campaign status |
+| GET | `/api/v1/admin/ad-sessions` | Admin | List ad view sessions |
+| POST | `/api/v1/internal/cron/expire-ad-sessions` | Cron | Expire stale started sessions |
+
+### Local sponsor session flow
+
+```bash
+# Prerequisites: db seed, dev auth, eligible AM profile, legal acceptances, active draw
+
+# 1. Create campaign (admin)
+curl -s -X POST http://localhost:3000/api/v1/admin/sponsor-campaigns \
+  -H "Content-Type: application/json" \
+  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "x-admin-email: admin@accede.local" \
+  -d '{
+    "title":"Dev Campaign",
+    "sponsorName":"Acme",
+    "mediaType":"video",
+    "mediaUrl":"https://cdn.example.com/ad.mp4",
+    "targetUrl":"https://example.com",
+    "startAt":"2026-07-05T00:00:00.000Z",
+    "endAt":"2026-07-06T00:00:00.000Z",
+    "durationSeconds":15,
+    "skippable":false,
+    "completionRule":"full_duration"
+  }'
+
+# 2. Record prepayment, set live (admin) — see record-prepayment + status endpoints
+
+# 3. Start session (user) — returns session payload, no token
+curl -s -X POST http://localhost:3000/api/v1/sponsor/sessions \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com"
+
+# 4. Wait >= durationSeconds server-side, then complete
+curl -s -X POST http://localhost:3000/api/v1/sponsor/sessions/{sessionId}/complete \
+  -H "Content-Type: application/json" \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com" \
+  -d '{"skipUsed":false}'
+
+# 5. Submit guess with returned sponsor_ad token (same as Phase 3)
+```
+
+**Rules:** completion uses server time only; one sponsor token per user per draw; prepayment required before live; no billing fields in user responses.
+
+## Phase 5 — Winner compute dev flow
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/v1/admin/draws/:id/compute-winners` | Admin | Compute winners for revealed draw (idempotent) |
+| GET | `/api/v1/results/:dateUtc` | Public (+ optional user) | Post-reveal result, verification, winner summary |
+| GET | `/api/v1/results/:dateUtc/me` | User | Own guesses with delta/rank after compute |
+| GET | `/api/v1/admin/winners` | Admin | List winner records |
+| GET | `/api/v1/admin/winners/:id` | Admin | Winner detail |
+| GET | `/api/v1/admin/draws/:id/ranking` | Admin | Paginated ranking (post-compute, unrevealed blocked) |
+| POST | `/api/v1/internal/cron/compute-winners` | Cron | Compute for revealed draws missing `winner_computed_at` |
+
+```bash
+# After close + reveal (Phase 2 admin routes):
+curl -s -X POST http://localhost:3000/api/v1/admin/draws/{drawId}/compute-winners \
+  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "x-admin-email: admin@accede.local"
+
+# Public result (revealed + computed only):
+curl -s http://localhost:3000/api/v1/results/2026-07-05
+
+# Authenticated user's own result:
+curl -s http://localhost:3000/api/v1/results/2026-07-05/me \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com"
+```
+
+**Rules:** no public leaderboard; delta/rank only after compute; winners are `pending_review` (not paid); commit hash verified before compute.
 
 ## Phase 1 scope
 
-Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3), jurisdiction + legal eligibility (Phase 6 early).
+Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3), jurisdiction + legal eligibility (Phase 6 early), sponsor ad sessions (Phase 4), winner selection (Phase 5).
 
-**Not implemented:** sponsor ads, winner selection, payouts, KYC vendor, frontend design.
+**Not implemented:** payouts, KYC vendor, frontend design, sponsor self-serve portal, winner notification emails.
 
 ## Security
 

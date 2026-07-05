@@ -112,7 +112,9 @@ describe("evaluateEligibility", () => {
       },
     );
 
+    expect(result.allowed).toBe(false);
     expect(result.code).toBe("ELIGIBILITY_SPONSOR_AD_UNSUPPORTED");
+    expect(result.sponsorAdAllowed).toBe(false);
   });
 
   it("blocks missing DOB", async () => {

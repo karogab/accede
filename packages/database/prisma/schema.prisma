@@ -74,6 +74,41 @@ enum LegalDocumentStatus {
   archived
 }
 
+enum SponsorCampaignMediaType {
+  video
+  image
+}
+
+enum SponsorCampaignCompletionRule {
+  full_duration
+  min_watch_time
+  skip_after_threshold
+}
+
+enum SponsorCampaignStatus {
+  draft
+  pending_payment
+  scheduled
+  live
+  paused
+  ended
+  cancelled
+}
+
+enum AdViewSessionStatus {
+  started
+  completed
+  invalid
+  expired
+}
+
+enum WinnerStatus {
+  pending_review
+  notified
+  forfeited
+  confirmed
+}
+
 model User {
   id                String     @id @default(uuid()) @db.Uuid
   email             String     @unique @db.VarChar(320)
@@ -89,6 +124,8 @@ model User {
   guesses       Guess[]
   idempotencyKeys IdempotencyKey[]
   legalAcceptances LegalAcceptance[]
+  adViewSessions AdViewSession[]
+  winners       Winner[]
 
   @@unique([authProvider, authSubject])
   @@map("users")
@@ -166,6 +203,8 @@ model DailyDraw {
 
   attemptTokens AttemptToken[]
   guesses       Guess[]
+  adViewSessions AdViewSession[]
+  winners       Winner[]
 
   @@index([status])
   @@index([dateUtc, status])
@@ -180,7 +219,7 @@ model AttemptToken {
   status          AttemptTokenStatus  @default(issued)
   issuedAt        DateTime            @default(now()) @map("issued_at") @db.Timestamptz(3)
   consumedAt      DateTime?           @map("consumed_at") @db.Timestamptz(3)
-  adViewSessionId String?             @map("ad_view_session_id") @db.Uuid
+  adViewSessionId String?             @unique @map("ad_view_session_id") @db.Uuid
   guessId         String?             @unique @map("guess_id") @db.Uuid
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -188,6 +227,8 @@ model AttemptToken {
   user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   draw  DailyDraw @relation(fields: [drawId], references: [id], onDelete: Cascade)
   guess Guess?
+  adViewSession AdViewSession? @relation("TokenSession", fields: [adViewSessionId], references: [id], onDelete: SetNull)
+  adViewSessionLink AdViewSession? @relation("SessionToToken")
 
   @@unique([userId, drawId, source])
   @@index([userId, drawId])
@@ -213,10 +254,12 @@ model Guess {
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   draw         DailyDraw    @relation(fields: [drawId], references: [id], onDelete: Cascade)
   attemptToken AttemptToken @relation(fields: [attemptTokenId], references: [id], onDelete: Cascade)
+  winner       Winner?
 
   @@index([userId, drawId])
   @@index([drawId, submittedAt])
   @@index([drawId, isValid])
+  @@index([drawId, isValid, absoluteDelta, submittedAt])
   @@map("guesses")
 }
 
@@ -317,4 +360,114 @@ model LegalAcceptance {
   @@index([legalDocumentId])
   @@index([userId, legalDocumentId])
   @@map("legal_acceptances")
+}
+
+model SponsorCampaign {
+  id                     String                        @id @default(uuid()) @db.Uuid
+  title                  String                        @db.VarChar(255)
+  sponsorName            String                        @map("sponsor_name") @db.VarChar(255)
+  mediaType              SponsorCampaignMediaType        @map("media_type")
+  mediaStorageKey        String?                       @map("media_storage_key") @db.Text
+  mediaUrl               String?                       @map("media_url") @db.Text
+  targetUrl              String                        @map("target_url") @db.Text
+  startAt                DateTime                      @map("start_at") @db.Timestamptz(3)
+  endAt                  DateTime                      @map("end_at") @db.Timestamptz(3)
+  durationSeconds        Int                           @map("duration_seconds")
+  skippable              Boolean                       @default(false)
+  skippableAfterSeconds  Int?                          @map("skippable_after_seconds")
+  completionRule         SponsorCampaignCompletionRule @map("completion_rule")
+  status                 SponsorCampaignStatus         @default(draft)
+  priority               Int                           @default(0)
+  prepaymentAmount       Decimal?                      @map("prepayment_amount") @db.Decimal(18, 2)
+  prepaymentCurrency     String?                       @map("prepayment_currency") @db.Char(3)
+  prepaymentReceivedAt   DateTime?                     @map("prepayment_received_at") @db.Timestamptz(3)
+  prepaymentReference    String?                       @map("prepayment_reference") @db.VarChar(255)
+  utmCampaign            String?                       @map("utm_campaign") @db.VarChar(128)
+  createdByAdminId       String?                       @map("created_by_admin_id") @db.Uuid
+  createdAt              DateTime                      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  adViewSessions AdViewSession[]
+  analyticsEvents AnalyticsEvent[]
+
+  @@index([status, startAt, endAt])
+  @@index([priority])
+  @@map("sponsor_campaigns")
+}
+
+model AdViewSession {
+  id                     String              @id @default(uuid()) @db.Uuid
+  userId                 String              @map("user_id") @db.Uuid
+  campaignId             String              @map("campaign_id") @db.Uuid
+  drawId                 String              @map("draw_id") @db.Uuid
+  status                 AdViewSessionStatus @default(started)
+  startedAt              DateTime            @map("started_at") @db.Timestamptz(3)
+  completedAt            DateTime?           @map("completed_at") @db.Timestamptz(3)
+  watchDurationMs        Int?                @map("watch_duration_ms")
+  skipUsed               Boolean             @default(false) @map("skip_used")
+  clientIpHash           String?             @map("client_ip_hash") @db.VarChar(64)
+  deviceFingerprintHash  String?             @map("device_fingerprint_hash") @db.VarChar(64)
+  invalidReason          String?             @map("invalid_reason") @db.Text
+  attemptTokenId         String?             @unique @map("attempt_token_id") @db.Uuid
+  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign     SponsorCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  draw         DailyDraw       @relation(fields: [drawId], references: [id], onDelete: Cascade)
+  attemptToken AttemptToken?   @relation("SessionToToken", fields: [attemptTokenId], references: [id], onDelete: SetNull)
+  sponsorToken AttemptToken?   @relation("TokenSession")
+
+  @@index([userId, drawId])
+  @@index([campaignId, status])
+  @@index([drawId, status])
+  @@index([status, startedAt])
+  @@map("ad_view_sessions")
+}
+
+model AnalyticsEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  eventName  String   @map("event_name") @db.VarChar(128)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  userId     String?  @map("user_id") @db.Uuid
+  campaignId String?  @map("campaign_id") @db.Uuid
+  drawId     String?  @map("draw_id") @db.Uuid
+  sessionId  String?  @map("session_id") @db.Uuid
+  properties Json?    @db.JsonB
+  ipHash     String?  @map("ip_hash") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  campaign SponsorCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([eventName, occurredAt])
+  @@index([userId, occurredAt])
+  @@index([campaignId, occurredAt])
+  @@index([sessionId])
+  @@map("analytics_events")
+}
+
+model Winner {
+  id                   String       @id @default(uuid()) @db.Uuid
+  drawId               String       @map("draw_id") @db.Uuid
+  guessId              String       @unique @map("guess_id") @db.Uuid
+  userId               String       @map("user_id") @db.Uuid
+  rank                 Int
+  absoluteDelta        Int          @map("absolute_delta")
+  grossShareAmount     Decimal?     @map("gross_share_amount") @db.Decimal(18, 2)
+  grossShareCurrency   String?      @map("gross_share_currency") @db.Char(3)
+  status               WinnerStatus @default(pending_review)
+  notifiedAt           DateTime?    @map("notified_at") @db.Timestamptz(3)
+  responseDeadlineAt   DateTime?    @map("response_deadline_at") @db.Timestamptz(3)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  draw  DailyDraw @relation(fields: [drawId], references: [id], onDelete: Cascade)
+  guess Guess     @relation(fields: [guessId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([drawId])
+  @@index([userId])
+  @@index([status])
+  @@index([drawId, rank])
+  @@map("winners")
 }
