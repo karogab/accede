@@ -409,6 +409,20 @@ curl -s -X PATCH http://localhost:3000/api/v1/admin/payouts/{payoutId}/deduction
   -d '{"taxWithholding":"10.00","fees":"5.00"}'
 ```
 
+## Phase 9 — Analytics & sponsor reporting (implemented)
+
+Reports are computed from source-of-truth tables (`ad_view_sessions`, `attempt_tokens`, `analytics_events`) — no new tables, no reliance on client beacons for billing metrics.
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/api/v1/admin/analytics/campaigns/:id` | `analytics.read` | Campaign report (metrics + daily breakdown) |
+| GET | `/api/v1/admin/analytics/campaigns/:id/export.csv` | `analytics.read` | Aggregate CSV export (no PII) |
+| GET | `/api/v1/admin/analytics/summary` | `analytics.read` | Paginated per-campaign summary |
+
+**Metric definitions (reconcile with DB):** `sessionStarts` = ad view sessions; `completedValidViews` = completed sessions (excludes invalid/expired); `clicks` = `sponsor.click` events (never mint tokens); `attemptsGenerated` = `sponsor_ad` tokens minted via the session; `uniqueViewers` = distinct users; `skipRate`, `averageWatchSeconds` from completed sessions; `fraudFilteredViews` = **placeholder 0** (fraud module pending). Country/device breakdowns are omitted (only hashes stored).
+
+CSV is aggregate-only with **no PII** (no email/phone/IP/device/user id/KYC/payout) and is formula-injection guarded. Query range via `?from=&to=` (ISO); defaults to the last 30 days. GA4/Cloudflare are supplementary — the internal server-validated view is the billing source unless a contract says otherwise.
+
 ## Phase 1 scope
 
 Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3), jurisdiction + legal eligibility (Phase 6 early), sponsor ad sessions (Phase 4), winner selection (Phase 5).

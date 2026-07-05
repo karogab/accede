@@ -187,4 +187,16 @@ Phase 1 does **not** implement draws. When Phase 2 adds commit-reveal:
 - **All payout mutations are audited.** User-facing payout responses expose own records only — never internal notes, reviewer identity, or other users' data.
 - `mark-paid` requires prior `approved` status and a `paid_reference`; net must be `>= threshold`.
 
+---
+
+## Analytics & sponsor reporting (Phase 9)
+
+- **Server-validated data is the billing source of truth.** Reports derive from `ad_view_sessions`, `attempt_tokens`, and `analytics_events` — never from client-only beacons for billing-critical metrics. GA4/Cloudflare are supplementary only.
+- **A valid view is a server-validated completed ad session** (`status = completed`); invalid/expired sessions are excluded. Clicks are analytics-only and never mint tokens. `attemptsGenerated` equals `sponsor_ad` tokens minted.
+- **CSV exports are aggregate-only and contain no PII**: no email, phone, raw IP, device fingerprint, user id, KYC, or payout data. Only per-campaign/per-day counters.
+- **CSV formula injection is neutralised** (leading `= + - @`/tab/CR are quoted-prefixed); responses are `no-store` with `attachment` disposition.
+- **Country/device breakdowns are not emitted** — only hashes are stored, so no safe geo/device dimension exists yet (documented, never fabricated).
+- **`fraudFilteredViews` is a labeled placeholder (0)** until the fraud module exists; it must not be presented to sponsors as a validated figure.
+- All analytics endpoints require the `analytics.read` admin permission; there is no public/user analytics surface.
+
 See also: `docs/PRODUCT_SPEC.md`, `docs/BACKEND_ARCHITECTURE_PLAN.md`.

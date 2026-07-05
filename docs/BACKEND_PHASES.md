@@ -385,6 +385,26 @@ Manual payout workflow from winner confirmation through paid/rejected/expired st
 
 ## Phase 9: Analytics & Sponsor Reporting
 
+### Status: **Implemented** (2026-07-06) — no migration; computed from source-of-truth tables
+
+### Phase 9 implementation notes
+
+- **No new tables.** Reports are computed directly from `ad_view_sessions`, `attempt_tokens`, and `analytics_events` (the billing sources of truth). Optional `sponsor_campaign_daily_stats` rollup + `aggregate-analytics` cron intentionally deferred to avoid a risky migration; can be added later if query cost requires it.
+- **Metric definitions (reconcilable):**
+  - impressions / `sessionStarts` = `ad_view_sessions` rows (by `started_at`).
+  - `completedValidViews` = sessions with `status = completed` (excludes invalid/expired).
+  - `invalidSessions` / `expiredSessions` = sessions with those statuses.
+  - `clicks` = `analytics_events` where `event_name = sponsor.click` (never mints tokens).
+  - `attemptsGenerated` = `attempt_tokens` with `source = sponsor_ad` joined via the ad session's `campaign_id` (equals sponsor tokens minted).
+  - `uniqueViewers` = distinct `user_id` on sessions.
+  - `skipRate` = `skippedSessions / sessionStarts`; `averageWatchSeconds` from completed sessions.
+  - `fraudFilteredViews` = **placeholder 0** until the fraud module lands (labeled, not presented as validated).
+  - `daily` = per-UTC-day breakdown (starts, valid views, clicks, attempts).
+- **Country/device** deliberately omitted — only hashes are stored, so safe geo/device breakdowns are unavailable (documented, not faked).
+- **Endpoints:** `GET /admin/analytics/campaigns/:id`, `GET /admin/analytics/campaigns/:id/export.csv`, `GET /admin/analytics/summary`. All require `analytics.read` (readonly/support/ops/finance/superadmin).
+- **CSV:** aggregate-only, no PII (no email/phone/IP/device/user id/KYC/payout). Formula-injection guarded; `text/csv` + `no-store` + `attachment` disposition.
+- **GA4/Cloudflare** are supplementary; the internal server-validated view is the billing source unless a contract says otherwise.
+
 ### Goal
 
 Trustworthy sponsor metrics, exports, and hooks for external analytics.
