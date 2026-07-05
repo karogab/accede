@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from "@accede/shared";
+import { authRequiredError } from "@accede/shared";
 import type { NextRequest } from "next/server";
 import { isDevAuthAllowed } from "../config/env";
 import type { AuthAdapter } from "./auth-adapter";
@@ -48,4 +49,14 @@ export async function getCurrentUser(
   request: NextRequest,
 ): Promise<AuthenticatedUser | null> {
   return getAuthAdapter().getAuthenticatedUser(request);
+}
+
+export async function requireAuthenticatedUser(
+  request: NextRequest,
+): Promise<AuthenticatedUser> {
+  const user = await getCurrentUser(request);
+  if (!user) {
+    throw authRequiredError();
+  }
+  return user;
 }

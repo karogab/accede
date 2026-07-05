@@ -50,6 +50,18 @@ enum DrawStatus {
   revealed
 }
 
+enum AttemptTokenSource {
+  free
+  sponsor_ad
+}
+
+enum AttemptTokenStatus {
+  issued
+  consumed
+  revoked
+  expired
+}
+
 model User {
   id                String     @id @default(uuid()) @db.Uuid
   email             String     @unique @db.VarChar(320)
@@ -60,7 +72,10 @@ model User {
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  profile UserProfile?
+  profile       UserProfile?
+  attemptTokens AttemptToken[]
+  guesses       Guess[]
+  idempotencyKeys IdempotencyKey[]
 
   @@unique([authProvider, authSubject])
   @@map("users")
@@ -135,7 +150,76 @@ model DailyDraw {
   createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  attemptTokens AttemptToken[]
+  guesses       Guess[]
+
   @@index([status])
   @@index([dateUtc, status])
   @@map("daily_draws")
+}
+
+model AttemptToken {
+  id              String              @id @default(uuid()) @db.Uuid
+  userId          String              @map("user_id") @db.Uuid
+  drawId          String              @map("draw_id") @db.Uuid
+  source          AttemptTokenSource
+  status          AttemptTokenStatus  @default(issued)
+  issuedAt        DateTime            @default(now()) @map("issued_at") @db.Timestamptz(3)
+  consumedAt      DateTime?           @map("consumed_at") @db.Timestamptz(3)
+  adViewSessionId String?             @map("ad_view_session_id") @db.Uuid
+  guessId         String?             @unique @map("guess_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draw  DailyDraw @relation(fields: [drawId], references: [id], onDelete: Cascade)
+  guess Guess?
+
+  @@unique([userId, drawId, source])
+  @@index([userId, drawId])
+  @@index([drawId, status])
+  @@index([source])
+  @@map("attempt_tokens")
+}
+
+model Guess {
+  id             String   @id @default(uuid()) @db.Uuid
+  drawId         String   @map("draw_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  attemptTokenId String   @unique @map("attempt_token_id") @db.Uuid
+  guessNumber    Int      @map("guess_number")
+  submittedAt    DateTime @map("submitted_at") @db.Timestamptz(3)
+  absoluteDelta  Int?     @map("absolute_delta")
+  rank           Int?
+  isValid        Boolean  @default(true) @map("is_valid")
+  invalidReason  String?  @map("invalid_reason") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draw         DailyDraw    @relation(fields: [drawId], references: [id], onDelete: Cascade)
+  attemptToken AttemptToken @relation(fields: [attemptTokenId], references: [id], onDelete: Cascade)
+
+  @@index([userId, drawId])
+  @@index([drawId, submittedAt])
+  @@index([drawId, isValid])
+  @@map("guesses")
+}
+
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  key            String   @db.VarChar(128)
+  userId         String   @map("user_id") @db.Uuid
+  scope          String   @db.VarChar(64)
+  resourceId     String?  @map("resource_id") @db.Uuid
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([key, userId, scope])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }

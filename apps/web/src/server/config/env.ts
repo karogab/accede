@@ -17,6 +17,12 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  CRON_SECRET: z.string().min(32).optional(),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
+  TURNSTILE_REQUIRED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -64,4 +70,12 @@ export function isDevAuthAllowed(): boolean {
     env.DEV_AUTH_ENABLED &&
     env.AUTH_PROVIDER === "dev"
   );
+}
+
+export function isTurnstileRequired(): boolean {
+  return getEnv().TURNSTILE_REQUIRED;
+}
+
+export function getTurnstileSecretKey(): string | undefined {
+  return getEnv().TURNSTILE_SECRET_KEY;
 }

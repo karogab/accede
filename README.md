@@ -116,6 +116,8 @@ RUN_INTEGRATION_TESTS=true pnpm --filter @accede/web test
 | `AUTH_PROVIDER` | No | `none` (default), `dev`, `clerk`, `auth0`, `better-auth` |
 | `DEV_AUTH_ENABLED` | No | `true` only for local dev auth (never production) |
 | `CRON_SECRET` | Yes (cron) | Min 32 chars; protects `/api/v1/internal/cron/*` |
+| `TURNSTILE_SECRET_KEY` | No | Cloudflare Turnstile secret (when bot protection enabled) |
+| `TURNSTILE_REQUIRED` | No | `true` to require Turnstile on guess submit (default `false`) |
 
 Prisma migrate/seed/studio load variables from the repo root `.env` via `dotenv-cli`.
 
@@ -180,11 +182,58 @@ docs/               Product & architecture documentation
 | POST | `/api/v1/admin/draws/:id/reveal` | Reveal draw |
 | POST | `/api/v1/internal/cron/*` | Cron jobs (requires `CRON_SECRET`) |
 
+## Phase 3 — Attempts + Guesses (implemented)
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/v1/attempts/free/claim` | User | Claim one free token for active draw (idempotent) |
+| GET | `/api/v1/attempts/me?draw=YYYY-MM-DD` | User | Own attempt tokens for a draw |
+| POST | `/api/v1/guesses` | User | Submit guess (consumes token atomically) |
+| GET | `/api/v1/guesses/me?draw=YYYY-MM-DD` | User | Own guesses for a draw |
+| GET | `/api/v1/admin/attempt-tokens` | Admin | Paginated token inspection |
+| GET | `/api/v1/admin/guesses` | Admin | Paginated guess inspection |
+
+### Dev auth (local only)
+
+```bash
+# .env
+AUTH_PROVIDER=dev
+DEV_AUTH_ENABLED=true
+```
+
+```bash
+curl -s -X POST http://localhost:3000/api/v1/attempts/free/claim \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com"
+
+curl -s -X POST http://localhost:3000/api/v1/guesses \
+  -H "Content-Type: application/json" \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com" \
+  -H "Idempotency-Key: guess-$(uuidgen)" \
+  -d '{"attemptTokenId":"TOKEN_UUID","guessNumber":5000}'
+
+curl -s "http://localhost:3000/api/v1/attempts/me" \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com"
+
+curl -s "http://localhost:3000/api/v1/guesses/me" \
+  -H "x-dev-auth-subject: user-123" \
+  -H "x-dev-auth-email: user@example.com"
+```
+
+Optional bot protection env:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `TURNSTILE_SECRET_KEY` | empty | Cloudflare Turnstile secret |
+| `TURNSTILE_REQUIRED` | `false` | Require valid Turnstile token on guess submit |
+
 ## Phase 1 scope
 
-Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard.
+Implemented: monorepo, health endpoints, Prisma foundation tables, Upstash Redis client, audit helper, auth adapter stub, admin guard, daily draws (Phase 2), attempt tokens + guesses (Phase 3).
 
-**Not implemented:** draws, guesses, sponsor ads, payouts, jurisdiction engine, frontend design.
+**Not implemented:** sponsor ads, winner selection, payouts, jurisdiction engine, frontend design.
 
 ## Security
 

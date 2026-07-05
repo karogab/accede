@@ -120,30 +120,33 @@ Implement draw lifecycle, secret generation, commit hash publication, and post-r
 
 Free attempt tokens and guess submission with privacy rules and tie-break-ready timestamps.
 
+### Status: **Implemented**
+
 ### Entry criteria
 
 - Phase 2 complete (active draw exists in staging).
 
 ### Deliverables
 
-| Item | Details |
-|------|---------|
-| Tables | `attempt_tokens`, `guesses` |
-| Free token claim | Idempotent `POST /attempts/free/claim` |
-| Guess submit | Atomic token consume + guess insert |
-| Validation | Range check, draw window, eligibility hook (stub true) |
-| User API | `GET /attempts/me`, `GET /guesses/me` |
-| Rate limiting | Per-user/IP on claim + submit |
-| Turnstile | Bot protection on guess submit |
-| Idempotency | `Idempotency-Key` support on submit |
-| Tests | Concurrency: double-submit cannot consume token twice |
+| Item | Details | Status |
+|------|---------|--------|
+| Tables | `attempt_tokens`, `guesses`, `idempotency_keys` | Done |
+| Free token claim | Idempotent `POST /attempts/free/claim` | Done |
+| Guess submit | Atomic token consume + guess insert | Done |
+| Validation | Range check, draw window, active draw | Done |
+| User API | `GET /attempts/me`, `GET /guesses/me` | Done |
+| Admin API | `GET /admin/attempt-tokens`, `GET /admin/guesses` | Done |
+| Turnstile | Optional via `TURNSTILE_REQUIRED` | Done (abstraction) |
+| Idempotency | `Idempotency-Key` on guess submit (DB-backed) | Done |
+| Rate limiting | Per-user/IP on claim + submit | Deferred (Phase 4 hardening) |
+| Tests | Concurrency, privacy, no-secret-leak | Done |
 
 ### Exit criteria
 
-- User claims free token once per draw.
-- Guess recorded with server `submitted_at` ms precision.
-- User sees only own guesses.
-- Invalid/expired/revoked token rejected.
+- User claims free token once per draw. ✅
+- Guess recorded with server `submitted_at` ms precision. ✅
+- User sees only own guesses. ✅
+- Invalid/expired/revoked token rejected. ✅
 
 ### Out of scope
 

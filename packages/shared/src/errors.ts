@@ -34,6 +34,10 @@ export function unauthorizedError(message = "Unauthorized"): AppError {
   return new AppError(ERROR_CODES.UNAUTHORIZED, message, 401);
 }
 
+export function authRequiredError(message = "Authentication required"): AppError {
+  return new AppError(ERROR_CODES.AUTH_REQUIRED, message, 401);
+}
+
 export function forbiddenError(message = "Forbidden"): AppError {
   return new AppError(ERROR_CODES.FORBIDDEN, message, 403);
 }

@@ -103,9 +103,23 @@ Phase 1 does **not** implement draws. When Phase 2 adds commit-reveal:
 
 ## Anti-fraud preparation (later phases)
 
-- Rate limiting via Redis (Phase 3+)
-- Idempotency keys on write endpoints
+- Rate limiting via Redis (Phase 4+ hardening)
+- Idempotency keys on write endpoints — **guess submit uses DB `idempotency_keys` (Phase 3)**
 - Distributed locks for cron/reveal jobs
-- Turnstile on sensitive public writes
+- Turnstile on sensitive public writes — **optional via `TURNSTILE_REQUIRED` (Phase 3)**
+
+---
+
+## Attempt tokens & guesses (Phase 3)
+
+- Tokens are minted **only** by backend services (`attempts.service.ts`), never by the client.
+- One free token per `(user_id, draw_id, source=free)` enforced by DB unique constraint.
+- Guess submit atomically consumes token (`UPDATE … WHERE status=issued`) and inserts guess in one transaction.
+- `attempt_token_id` is unique on `guesses` — prevents double consume under concurrency.
+- User endpoints return **only** the authenticated user's tokens/guesses via explicit serializers.
+- Never include `secretNumber`, `salt`, `absolute_delta`, or `rank` in user-facing responses before Phase 5 result APIs.
+- Never log guess request bodies or raw attempt token IDs in production logs.
+- Dev auth (`x-dev-auth-*`) remains development-only; production denies unauthenticated user routes.
+- Optional Turnstile: set `TURNSTILE_REQUIRED=true` and `TURNSTILE_SECRET_KEY` in production; local/tests default to disabled.
 
 See also: `docs/PRODUCT_SPEC.md`, `docs/BACKEND_ARCHITECTURE_PLAN.md`.
